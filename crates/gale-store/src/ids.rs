@@ -12,7 +12,7 @@ use crate::error::StoreError;
 pub struct NodeId(i64);
 
 impl NodeId {
-    pub(crate) const fn new(raw: i64) -> Self {
+    pub const fn new(raw: i64) -> Self {
         Self(raw)
     }
 
@@ -58,7 +58,7 @@ impl fmt::Display for EdgeId {
 pub struct AttrId(i64);
 
 impl AttrId {
-    pub(crate) const fn new(raw: i64) -> Self {
+    pub const fn new(raw: i64) -> Self {
         Self(raw)
     }
 
@@ -85,7 +85,8 @@ pub struct Revision(i64);
 impl Revision {
     pub const ZERO: Self = Self(0);
 
-    pub(crate) const fn new(raw: i64) -> Self {
+    /// Construct a revision number from a raw integer.
+    pub const fn new(raw: i64) -> Self {
         Self(raw)
     }
 

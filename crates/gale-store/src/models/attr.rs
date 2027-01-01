@@ -134,6 +134,42 @@ impl Attr {
         Ok(out)
     }
 
+    /// Every attribute row ever recorded (both open and closed), ordered by `id`.
+    pub fn list_all(db: &Database) -> Result<Vec<Self>, StoreError> {
+        let mut stmt = db.conn().prepare(
+            "SELECT id, node_id, key, value, source,
+                    valid_from, valid_to, created_revision, closed_revision
+             FROM attrs
+             ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([], row_to_attr)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// Attribute rows created strictly after `revision`, ordered by `id`.
+    pub fn created_after_revision(
+        revision: Revision,
+        db: &Database,
+    ) -> Result<Vec<Self>, StoreError> {
+        let mut stmt = db.conn().prepare(
+            "SELECT id, node_id, key, value, source,
+                    valid_from, valid_to, created_revision, closed_revision
+             FROM attrs
+             WHERE created_revision > ?1
+             ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map(params![revision.as_i64()], row_to_attr)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
     /// Attributes opened strictly after `since`, ordered by `id`.
     pub fn opened_since(since: DateTime<Utc>, db: &Database) -> Result<Vec<Self>, StoreError> {
         let mut stmt = db.conn().prepare(
