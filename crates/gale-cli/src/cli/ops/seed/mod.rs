@@ -1,6 +1,7 @@
 //! `gale seed <subcommand>` — deterministic mock data.
 //!
 //! - `gale seed world` — a mock NYC hiring world as ingest JSONL.
+//! - `gale seed feed` — that world replayed through the hiring calendar, day by day.
 
 use std::fmt;
 
@@ -9,6 +10,7 @@ use clap::Subcommand;
 
 use crate::cli::op::Op;
 
+pub mod feed;
 pub mod world;
 
 #[derive(Subcommand, Debug, Clone)]
@@ -16,18 +18,24 @@ pub enum Seed {
     /// Generate a deterministic mock NYC hiring world (applicants, schools,
     /// vacancies, template statements) as `gale ingest` JSONL.
     World(world::World),
+    /// Replay a world through the NYC DOE hiring calendar: one ingest file
+    /// and one history file per day, with hires made by the matcher.
+    Feed(feed::Feed),
 }
 
 #[derive(Debug, serde::Serialize)]
 #[serde(untagged)]
 pub enum SeedOutput {
     World(world::WorldOutput),
+    Feed(feed::FeedOutput),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum SeedError {
     #[error(transparent)]
     World(#[from] world::WorldError),
+    #[error(transparent)]
+    Feed(#[from] feed::FeedError),
 }
 
 #[async_trait]
@@ -43,6 +51,7 @@ impl Op for Seed {
     async fn run(&self, _ctx: ()) -> Result<Self::Output, Self::Error> {
         Ok(match self {
             Seed::World(c) => SeedOutput::World(c.run(c.build_context().await?).await?),
+            Seed::Feed(c) => SeedOutput::Feed(c.run(c.build_context().await?).await?),
         })
     }
 }
@@ -51,6 +60,7 @@ impl fmt::Display for SeedOutput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SeedOutput::World(o) => write!(f, "{o}"),
+            SeedOutput::Feed(o) => write!(f, "{o}"),
         }
     }
 }

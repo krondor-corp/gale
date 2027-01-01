@@ -25,7 +25,7 @@ pub fn fill(world: &mut World, rng: &mut Stream) {
     }
 }
 
-fn applicant_statement(a: &SeedApplicant, rng: &mut Stream) -> String {
+pub fn applicant_statement(a: &SeedApplicant, rng: &mut Stream) -> String {
     let area = a.primary().area.phrase();
     let opener = match a.status {
         Status::NewHire => pick(
@@ -147,7 +147,7 @@ fn school_need(s: &SeedSchool, posted: &[&SeedVacancy], rng: &mut Stream) -> Str
     join(&[intro, need.to_string(), hiring, bilingual])
 }
 
-fn vacancy_description(v: &SeedVacancy, s: &SeedSchool, rng: &mut Stream) -> String {
+pub fn vacancy_description(v: &SeedVacancy, s: &SeedSchool, rng: &mut Stream) -> String {
     let setting = match v.setting.as_str() {
         "ict" => "an integrated co-teaching (ICT)",
         _ => "a general education",

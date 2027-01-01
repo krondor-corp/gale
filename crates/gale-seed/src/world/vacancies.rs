@@ -5,11 +5,11 @@
 //! level. Core-content draws may be ICT classes, which post a second, SWD
 //! co-teacher vacancy; vacancies in bilingual areas may be bilingual seats.
 
-use chrono::Days;
+use chrono::{Days, NaiveDate};
 use gale_doe::InstructionalSetting;
 
 use super::{levels_of, redraw, SeedConfig, SeedSchool, SeedVacancy};
-use crate::dist::{parse_license, parse_subject, table, CertArea, Dist, Level};
+use crate::dist::{parse_license, parse_subject, table, CertArea, Dist, Lang, Level};
 use crate::error::SeedError;
 use crate::rng::Stream;
 use crate::rows;
@@ -29,21 +29,7 @@ pub fn draw(
     rng: &mut Stream,
 ) -> Result<Vec<SeedVacancy>, SeedError> {
     let target = (dist.vacancies.seats_per_applicant * config.applicants as f64).ceil() as u64;
-
-    let mut levels: Vec<Level> = schools
-        .iter()
-        .flat_map(|s| levels_of(s.school.band).iter().copied())
-        .collect();
-    levels.sort();
-    levels.dedup();
-
-    // Only areas that can post at a level some school serves.
-    let areas: Vec<(CertArea, f64)> = table(&dist.vacancies.area)
-        .into_iter()
-        .filter(|(a, _)| !dist.vacancies_in(*a, &levels).is_empty())
-        .collect();
-    let seat_weights: Vec<(u16, f64)> = (1..).zip(dist.vacancies.seats.iter().copied()).collect();
-    let languages = table(&dist.vacancies.bilingual_language);
+    let poster = Poster::new(dist, schools);
     let posting_start = config.asof - Days::new(dist.vacancies.posting_opens_days_before.into());
     let posting_end = config.asof + Days::new(dist.vacancies.posting_closes_days_after.into());
 
@@ -51,13 +37,77 @@ pub fn draw(
     let mut out: Vec<SeedVacancy> = Vec::new();
     let mut seats: u64 = 0;
 
-    while seats < target && !areas.is_empty() {
-        let n = out.len();
+    while seats < target && poster.can_post() {
+        let drawn = poster.post(rng, &mut per_school, out.len(), posting_start, posting_end)?;
+        for v in drawn {
+            seats += u64::from(v.seats);
+            out.push(v);
+        }
+    }
+
+    out.sort_by(|a, b| (a.school, &a.id).cmp(&(b.school, &b.id)));
+    Ok(out)
+}
+
+/// Posts one vacancy at a time (two for an ICT class) at the world's schools.
+pub struct Poster<'a> {
+    dist: &'a Dist,
+    schools: &'a [SeedSchool],
+    levels: Vec<Level>,
+    areas: Vec<(CertArea, f64)>,
+    seat_weights: Vec<(u16, f64)>,
+    languages: Vec<(Lang, f64)>,
+}
+
+impl<'a> Poster<'a> {
+    pub fn new(dist: &'a Dist, schools: &'a [SeedSchool]) -> Self {
+        let mut levels: Vec<Level> = schools
+            .iter()
+            .flat_map(|s| levels_of(s.school.band).iter().copied())
+            .collect();
+        levels.sort();
+        levels.dedup();
+
+        // Only areas that can post at a level some school serves.
+        let areas: Vec<(CertArea, f64)> = table(&dist.vacancies.area)
+            .into_iter()
+            .filter(|(a, _)| !dist.vacancies_in(*a, &levels).is_empty())
+            .collect();
+        Self {
+            dist,
+            schools,
+            levels,
+            areas,
+            seat_weights: (1..).zip(dist.vacancies.seats.iter().copied()).collect(),
+            languages: table(&dist.vacancies.bilingual_language),
+        }
+    }
+
+    /* Getters */
+
+    /// True if some area can post at a level some school serves.
+    pub fn can_post(&self) -> bool {
+        !self.areas.is_empty()
+    }
+
+    /// Draw one posting, open `start..=end`: a vacancy, plus its SWD
+    /// co-teacher for an ICT class. `per_school` counts each school's
+    /// vacancies so far (ids continue from it); `posted` is how many were
+    /// drawn before, for error messages.
+    pub fn post(
+        &self,
+        rng: &mut Stream,
+        per_school: &mut [usize],
+        posted: usize,
+        start: NaiveDate,
+        end: NaiveDate,
+    ) -> Result<Vec<SeedVacancy>, SeedError> {
+        let (dist, schools) = (self.dist, self.schools);
         let drawn = redraw(
-            || format!("vacancy #{}", n + 1),
+            || format!("vacancy #{}", posted + 1),
             || {
-                let area = *rng.weighted(&areas);
-                let option = *rng.weighted(&dist.vacancies_in(area, &levels));
+                let area = *rng.weighted(&self.areas);
+                let option = *rng.weighted(&dist.vacancies_in(area, &self.levels));
                 let serving: Vec<usize> = (0..schools.len())
                     .filter(|&i| levels_of(schools[i].school.band).contains(&option.level))
                     .collect();
@@ -65,8 +115,8 @@ pub fn draw(
                 let ict = CORE_CONTENT.contains(&area) && rng.chance_pct(dist.vacancies.ict_pct);
                 let bilingual = (dist.vacancies.bilingual_areas.contains(&area)
                     && rng.chance_pct(dist.vacancies.bilingual_pct))
-                .then(|| *rng.weighted(&languages));
-                let seats = *rng.weighted(&seat_weights);
+                .then(|| *rng.weighted(&self.languages));
+                let seats = *rng.weighted(&self.seat_weights);
 
                 let mut posted = vec![SeedVacancy {
                     id: String::new(),
@@ -83,8 +133,8 @@ pub fn draw(
                     },
                     bilingual,
                     seats,
-                    posting_start,
-                    posting_end,
+                    posting_start: start,
+                    posting_end: end,
                     description: String::new(),
                 }];
                 if ict {
@@ -113,13 +163,9 @@ pub fn draw(
                 set
             },
         )?;
-        for v in drawn {
+        for v in &drawn {
             per_school[v.school] += 1;
-            seats += u64::from(v.seats);
-            out.push(v);
         }
+        Ok(drawn)
     }
-
-    out.sort_by(|a, b| (a.school, &a.id).cmp(&(b.school, &b.id)));
-    Ok(out)
 }

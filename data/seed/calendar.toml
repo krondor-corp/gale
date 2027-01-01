@@ -1,0 +1,91 @@
+# Hiring calendar for `gale seed feed` (crates/gale-seed/src/calendar.rs).
+#
+# Every number here is a placeholder to tune, as in dist.toml. Windows are
+# month-day ("MM-DD") ranges, inclusive, applied to every year the feed
+# covers. Rates are per day and scale with the world: "per 100 applicants"
+# means a 200-applicant world sees twice the number. Changing this file
+# changes the feed, and its SHA-256 is recorded in the feed's manifest.
+version = 1
+
+# ---------------------------------------------------------------------------
+# All year
+# ---------------------------------------------------------------------------
+
+# New applicants: NYSED issues a certificate and its holder enters the pool
+# as a new hire. Poisson, per 100 applicants per day. Certificates also
+# expire on their own `expires_on` dates; that needs no rate.
+[certificates]
+issued_per_day = 0.25
+
+# Percent of the applicants still looking who withdraw, each day.
+[withdrawals]
+pct_per_day = 0.08
+
+# ---------------------------------------------------------------------------
+# Vacancy postings
+# ---------------------------------------------------------------------------
+
+# Each wave posts vacancies (Poisson, per 100 applicants per day) whose rate
+# ramps linearly from per_day[0] on `from` to per_day[1] on `to`. A posting
+# stays open `open_days` days after the day it is posted; area, level,
+# seats, ICT and bilingual draws come from dist.toml.
+[[postings]]
+name = "spring"
+from = "03-01"
+to = "05-31"
+per_day = [0.2, 1.5]
+open_days = 120
+
+[[postings]]
+name = "late"
+from = "09-01"
+to = "10-31"
+per_day = [0.3, 0.3]
+open_days = 45
+
+# ---------------------------------------------------------------------------
+# June: excessing
+# ---------------------------------------------------------------------------
+
+# Each day of the wave, each school that employs a teacher loses a position
+# with this percent chance; its least senior teacher is excessed (status
+# `excessed_atr`, no longer employed there, looking again).
+[excessing]
+from = "06-01"
+to = "06-30"
+school_pct_per_day = 1.5
+
+# ---------------------------------------------------------------------------
+# June to August: the Open Market Transfer window, and hiring
+# ---------------------------------------------------------------------------
+
+# On `opens` every looking transfer applicant (appointed, no principal
+# release) gets `open_market = true`; on `closes` it is unset. Postings carry
+# the same window as `open_market_start`/`open_market_end`, which is what
+# eligibility checks.
+[open_market]
+opens = "06-01"
+closes = "08-07"
+
+# On each hiring day the matcher runs on the previous day's graph. Every pair
+# it makes is an offer; each teacher accepts the offer, stays where she is,
+# or takes the outside option, by the planted utilities in truth.json.
+[[hiring]]
+from = "06-15"
+to = "08-31"
+weekdays = ["tue", "fri"]
+
+[[hiring]]
+from = "09-01"
+to = "10-31"
+weekdays = ["fri"]
+
+# ---------------------------------------------------------------------------
+# September to October: resignations
+# ---------------------------------------------------------------------------
+
+# Percent of employed teachers who resign, each day.
+[resignations]
+from = "09-01"
+to = "10-31"
+pct_per_day = 0.03
