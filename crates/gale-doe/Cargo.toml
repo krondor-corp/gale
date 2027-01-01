@@ -15,3 +15,6 @@ path = "src/lib.rs"
 workspace = true
 
 [dependencies]
+csv = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }

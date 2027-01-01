@@ -1,0 +1,192 @@
+code,title,grade_span,area
+0074,Avionics 7-12,7-12,cte
+0086,Students with Disabilities (grades 7-12),7-12,swd
+0089,Mohawk,all,other
+0091,Seneca,all,other
+0093,Students with Disabilities - Biology (grades 5-9) Extension,5-9,swd
+0094,Students with Disabilities - Earth Science (grades 5-9) Extension,5-9,swd
+0095,Students with Disabilities - Chemistry (grades 5-9) Extension,5-9,swd
+0096,Students with Disabilities - Physics (grades 5-9) Extension,5-9,swd
+0097,Students with Disabilities - Social Studies (grades 5-9) Extension,5-9,swd
+0098,Students with Disabilities - Mathematics (grades 5-9) Extension,5-9,swd
+0099,Students with Disabilities - English Language Arts (grades 5-9) Extension,5-9,swd
+0103,Students with Disabilities - English Language Arts (grades 7-12) Extension,7-12,swd
+0104,Students with Disabilities - Mathematics (grades 7-12) Extension,7-12,swd
+0105,Students with Disabilities - Social Studies (grades 7-12) Extension,7-12,swd
+0106,Students with Disabilities - Physics (grades 7-12) Extension,7-12,swd
+0107,Students with Disabilities - Chemistry (grades 7-12) Extension,7-12,swd
+0108,Students with Disabilities - Biology (grades 7-12) Extension,7-12,swd
+0109,Students with Disabilities - Earth Science (grades 7-12) Extension,7-12,swd
+0116,Physical Therapy Aid 7-12,7-12,cte
+0126,Students with Disabilities (birth-grade 2),birth-2,swd
+0140,Teacher Education and Training 7-12,7-12,cte
+0146,Legal Services 7-12,7-12,cte
+0236,Computer Science (all grades),all,other
+0252,Sterile Processing 7-12,7-12,cte
+0253,Professional Diving 7-12,7-12,cte
+0254,Students with Disabilities (all grades),all,swd
+0255,Literacy (all grades),all,ela
+3013,Early Childhood Education (birth-grade 2),birth-2,childhood
+3014,Childhood Education (grades 1-6),1-6,childhood
+4012,English Language Arts (grades 5-9),5-9,ela
+4013,Mathematics (grades 5-9),5-9,math
+4014,Biology (grades 5-9),5-9,science
+4015,Chemistry (grades 5-9),5-9,science
+4016,Earth Science (grades 5-9),5-9,science
+4017,Physics (grades 5-9),5-9,science
+4018,Social Studies (grades 5-9),5-9,social_studies
+4019,General Science (grades 5-9) Extension,5-9,science
+4031,American Sign Language (Grades 5-9),5-9,other
+4032,Cantonese (Grades 5-9),5-9,other
+4033,Chinese (Grades 5-9),5-9,other
+4034,French (Grades 5-9),5-9,other
+4035,German (Grades 5-9),5-9,other
+4036,Greek (Grades 5-9),5-9,other
+4037,Hebrew (Grades 5-9),5-9,other
+4038,Italian (Grades 5-9),5-9,other
+4039,Japanese (Grades 5-9),5-9,other
+4041,Latin (Grades 5-9),5-9,other
+4042,Mandarin (Grades 5-9),5-9,other
+4043,Russian (Grades 5-9),5-9,other
+4044,Spanish (Grades 5-9),5-9,other
+4045,Urdu (Grades 5-9),5-9,other
+4046,Biology 7-9 Extension,7-9,science
+4047,Chemistry 7-9 Extension,7-9,science
+4048,Earth Science 7-9 Extension,7-9,science
+4049,Physics 7-9 Extension,7-9,science
+4051,Arabic,all,other
+4052,Hindi,all,other
+4053,Irish,all,other
+4054,Japanese 7-12,7-12,other
+4056,Polish,all,other
+4057,Portuguese,all,other
+4058,Rumanian,all,other
+4060,English 7-9 Extension,7-9,ela
+4061,Swahili,all,other
+4063,Tagalog,all,other
+4065,Dutch,all,other
+4067,Czechoslovakian,all,other
+4069,English Language Arts 7-9 Extension,7-9,ela
+4082,General Science 7-9 Extension,7-9,science
+4084,Mathematics 7-9 Extension,7-9,math
+4086,Social Studies 7-9 Extension,7-9,social_studies
+4087,Korean,all,other
+4093,Haitian Creole,all,other
+4097,Albanian 7-12,7-12,other
+5010,Biology (grades 7-12),7-12,science
+5011,Biology 5-6 Extension,5-6,science
+5013,English Language Arts (grades 7-12),7-12,ela
+5014,English Language Arts 5-6 Extension,5-6,ela
+5030,Chemistry (grades 7-12),7-12,science
+5031,Chemistry 5-6 Extension,5-6,science
+5050,Physics (grades 7-12),7-12,science
+5051,Physics 5-6 Extension,5-6,science
+5070,Earth Science (grades 7-12),7-12,science
+5071,Earth Science 5-6 Extension,5-6,science
+5091,General Science (grades 7-12) Extension,7-12,science
+5093,General Science 5-6 Extension,5-6,science
+5101,English 5-6 Extension,5-6,ela
+5110,Social Studies (grades 7-12),7-12,social_studies
+5111,Social Studies 5-6 Extension,5-6,social_studies
+5130,Mathematics (grades 7-12),7-12,math
+5131,Mathematics 5-6 Extension,5-6,math
+5135,Swedish 7-12,7-12,other
+5140,French 7-12,7-12,other
+5150,Spanish 7-12,7-12,other
+5160,Latin 7-12,7-12,other
+5170,German 7-12,7-12,other
+5180,Russian 7-12,7-12,other
+5190,Hebrew 7-12,7-12,other
+5192,Armenian 7-12,7-12,other
+5200,Italian 7-12,7-12,other
+5210,Greek 7-12,7-12,other
+5211,Afrikaans,all,other
+5221,Hungarian,all,other
+5222,Ukrainian,all,other
+5224,Vietnamese,all,other
+5225,Urdu 7-12,7-12,other
+5226,American Sign Language 7-12,7-12,other
+5227,Farsi,all,other
+5230,Chinese 7-12,7-12,other
+5232,Cantonese 7-12,7-12,other
+5238,Mandarin 7-12,7-12,other
+6011,Agriculture (all grades),all,cte
+6013,Visual Arts (all grades),all,arts
+6021,Business and Marketing (all grades),all,cte
+6121,Health Education (all grades),all,pe
+6131,Family and Consumer Sciences (all grades),all,cte
+6141,Technology Education (all grades),all,cte
+6150,Music (all grades),all,arts
+6160,Physical Education (all grades),all,pe
+6193,Theater (all grades),all,arts
+6200,Dance (all grades),all,arts
+7020,Library Media Specialist (all grades),all,other
+7051,Educational Technology Specialist (all grades),all,other
+7061,Literacy (birth-grade 6),birth-6,ela
+7062,Literacy (grades 5-12),5-12,ela
+7080,English to Speakers of other Languages (all grades),all,tesol
+7093,Bilingual Education Extension,all,bilingual_ext
+7100,American Sign Language Extension,all,other
+8171,Dance - Classical Ballet 7-12,7-12,cte
+8172,Dance - Modern 7-12,7-12,cte
+8173,Dance Music 7-12,7-12,cte
+8174,Drama 7-12,7-12,cte
+8181,Graphic Imaging (To Include Printing/Lithography) 7-12,7-12,cte
+8182,Media Communications 7-12,7-12,cte
+8183,Cosmetology/Barbering 7-12,7-12,cte
+8201,Dental Assisting 7-12,7-12,cte
+8202,Vehicle Mechanical Repair (Including Heavy Equipment Repair) 7-12,7-12,cte
+8203,Vehicle Body Repair & Painting 7-12,7-12,cte
+8209,Electrical/Electronic Equipment Occupations (Repair & Installation) 7-12,7-12,cte
+8211,Dental Laboratory Technology 7-12,7-12,cte
+8213,Electro-Mechanical Equipment Occupations (Repair & Installation) 7-12,7-12,cte
+8215,Commercial Art 7-12,7-12,cte
+8216,Professional Photography 7-12,7-12,cte
+8221,Carpentry 7-12,7-12,cte
+8222,Masonry 7-12,7-12,cte
+8223,Plumbing 7-12,7-12,cte
+8224,Electrical 7-12,7-12,cte
+8225,"Heating, Ventilation, Air Conditioning, & Refrigeration 7-12",7-12,cte
+8226,Residential/Commercial Building Maintenance & Remodeling 7-12,7-12,cte
+8227,Machine Tool Operation/Machine Shop 7-12,7-12,cte
+8228,Welding 7-12,7-12,cte
+8229,"Motorcycle, Marine, & Outdoor Power Equipment 7-12",7-12,cte
+8231,Human Services & Family Studies Cluster 7-12,7-12,cte
+8232,Food & Nutrition 7-12,7-12,cte
+8233,Textile & Design Cluster 7-12,7-12,cte
+8238,Computer Technology 7-12,7-12,cte
+8239,Electrical-Electronic Technology 7-12,7-12,cte
+8241,Medical Assisting 7-12,7-12,cte
+8245,Mechanical Technology 7-12,7-12,cte
+8249,Natural Resources & Ecology 7-12,7-12,cte
+8251,Medical Laboratory Technology 7-12,7-12,cte
+8252,Emergency Medical Services 7-12,7-12,cte
+8253,Animal Science 7-12,7-12,cte
+8254,Plant Science 7-12,7-12,cte
+8261,"Animal Production, Science & Business 7-12",7-12,cte
+8262,Agricultural Engineering & Mechanics 7-12,7-12,cte
+8291,Nurse's Assisting 7-12,7-12,cte
+8292,Drafting 7-12,7-12,cte
+8301,Practical Nursing 7-12,7-12,cte
+8374,Ground Support Operations 7-12,7-12,cte
+8375,Airframe Maintenance & Repair 7-12,7-12,cte
+8376,Power Plant Maintenance & Repair 7-12,7-12,cte
+8397,Computer Aided Drafting (CAD) 7-12,7-12,cte
+8419,Culinary Careers 7-12,7-12,cte
+8446,Ophthalmic Dispensing 7-12,7-12,cte
+8447,Optical Mechanics 7-12,7-12,cte
+8456,Warehousing 7-12,7-12,cte
+8476,Personal Trainer Assisting 7-12,7-12,cte
+8477,Pharmacy Assisting 7-12,7-12,cte
+8486,Security Operations 7-12,7-12,cte
+8493,Upholstering 7-12,7-12,cte
+8494,Textile Production And Fabrication (Clothing Trades) 7-12,7-12,cte
+8499,Travel Services 7-12,7-12,cte
+8981,Coordinator of Work-Based Learning Programs for Career Awareness Extension,all,cte
+8982,Coordinator of Work-Based Learning Programs for Career Development Extension,all,cte
+9014,Students with Disabilities (grades 1-6),1-6,swd
+9017,Deaf and Hard of Hearing (all grades),all,swd
+9018,Blind and Visually Impaired (all grades),all,swd
+9021,Speech and Language Disabilities (all grades),all,swd
+9085,Hospitality & Tourism 7-12,7-12,cte
+9170,Gifted Education Extension,all,other
