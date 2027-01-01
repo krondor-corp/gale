@@ -23,6 +23,7 @@ mod pin;
 mod policy;
 mod run;
 mod signals;
+pub mod sim;
 mod summary;
 
 pub use build::{BuildOptions, Preferences, Ranked, Score, DEFAULT_LIST_LEN};
@@ -36,4 +37,8 @@ pub use run::{
     MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,
 };
 pub use signals::Signals;
+pub use sim::{
+    replay_sim, run_sim, show_sim, BaselineReport, PolicyRef, ReplayCheck, SimOutcome,
+    SimPolicyFile, SimReport, SimRequest,
+};
 pub use summary::{OpenReason, OpenVacancy, RunSummary, UnfilledSeats};

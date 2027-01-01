@@ -38,7 +38,7 @@ Its tests recover a planted hazard over 200 replications of 4,000 teachers (cove
 - Each draw scores pairs, filters eligibility and outside options, builds the instance, runs deferred acceptance with each side proposing, rebuilds each matching with `Matching::from_assignments`, and checks it with `is_stable`. A blocking pair is a bug and fails the run. It then solves for the welfare-max matching (`gale_sim::welfare`, exact min-cost flow), whose blocking pairs are counted as a result, never an error. Only metrics are kept (the matchings too with `keep_draws`).
 - `MonteCarlo::welfare_max` (default `true`) can turn the solver off. Then no draw runs it, `ComparisonSummary::welfare_max` and each kept draw's `welfare_max` are `None` (left out of the JSON), and both DA summaries and matchings are byte-identical to a run with it on: the DA matchings' `welfare_normalized` needs only the objective's normalisation, not its solution. Whether it ran is in the `RunKey`, so the two are different runs of the same world and policy.
 - Draws run in parallel on `jobs` threads. Results are reduced in draw order with sequential sums, so any `jobs` gives byte-identical results.
-- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, raw welfare, `welfare_normalized` (the welfare-max objective: each side at unit variance over acceptable pairs, weights `1,1`, so welfare-max is never below a DA matching on it), blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, `welfare_max`, engine version).
+- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, raw welfare, `welfare_normalized` (the welfare-max objective: each side at unit variance over acceptable pairs, weighted by `MonteCarlo::welfare_weights` (default `1,1`), so welfare-max is never below a DA matching on it), blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, `welfare_max`, `welfare_weights`, engine version).
 
 ### Benchmark
 
@@ -53,6 +53,30 @@ Its tests recover a planted hazard over 200 replications of 4,000 teachers (cove
 Without welfare-max, a draw is taste noise (2.8M ChaCha8 keyings), scoring, ranking, both DA runs, both stability checks, the welfare objective's normalisation (for `welfare_normalized`) and metrics. Time scales with available cores: with 2 CPUs, 24 draws take about 24 × 0.56 / 2 s. Each draw in flight adds about 100 MB (measured before welfare-max: 86 MB for the world alone, 187 MB for one draw, 900 MB for 16 draws on 8 jobs), so memory grows with `jobs`, not with `draws`.
 
 With welfare-max on, the solver is nearly all of the draw: about 44 s of it, against about 0.4 s for both DA runs together. It routes one teacher at a time along a shortest augmenting path, so it costs what those searches touch, and in a crowded market they grow with its size. Earlier timings on the same synthetic markets (one draw, one job, release, 2 CPUs) put the whole draw at 0.11 s for 2,000 teachers, 1.0 s for 8,000, 6.2 s for 20,000 and about 65 s for 70,000. For NYC-scale sweeps that don't need it, set `welfare_max: false`.
+
+## `gale sim run` and `gale sim show`
+
+The CLI runs the Monte Carlo runner on the graph. On a `gale seed world --seed 42 --applicants 500` world ingested as of June 1:
+
+```
+$ gale sim run --policy hts-incentive.toml --baseline default.toml --draws 50 --seed 7
+run 1  policy=hts-incentive  baseline=default  draws=50  seed=7  as-of=2026-06-01T09:00:00.000000000Z (r3)  500 applicants, 337 vacancies, 400 seats
+                       applicant-opt  school-opt  welfare-max
+placed                 61.2%          61.2%       61.8%
+hard-to-staff fill     79.9%          79.9%       79.6%
+other fill             73.9%          73.9%       75.5%
+welfare (sum utility)  1.000          1.000       1.201       (normalized, applicant-opt = 1)
+blocking pairs (mean)  0              0           530.5
+applicants who differ  -              2.3%        45.2%       (vs applicant-opt)
+baseline delta (placed, hts fill): +0.2pp, +8.4pp   (95% over draws: [+0.1,+0.4], [+7.9,+8.9])
+```
+
+- **Policy files** are GALE-6 match policies (`crates/gale-match/policy/doe.toml`; keys left out keep the DOE default) plus an optional `[sim]` table: `hts_bonus` (utility a teacher gains at a hard-to-staff vacancy, default 0) and `taste_noise` (the Gumbel scale, default 1, the logit scale the match weights are on). `[school] excessed_priority` is the simulation's excessed priority.
+- **The world** (`gale_match::sim::world_of`) is the market at the pin (`--as-of`, default the latest revision). Its employers are vacancies, as in `gale match`: eligibility (`gale_doe::eligible` on the pin's date) is per vacancy, and a vacancy is hard-to-staff when its school is. Each applicant's pairs are its top `DEFAULT_LIST_LEN` (20) eligible vacancies by its score, so the world stays sparse. Values are both sides' policy scores; nobody has an outside option. Certification-extension rulings (`cert_rule.*`) do not apply: `gale-doe`'s eligibility is already final.
+- **A baseline** runs on the same draws (common random numbers), so it must score pairs the same way: same match weights and taste noise. Only `[sim] hts_bonus` and `[school] excessed_priority` may differ; otherwise the run fails.
+- **Welfare** is `welfare_normalized`: `--welfare-weights a,s` (default `1,1`) weighs each side after scaling it to unit variance over acceptable pairs. The table shows it relative to applicant-optimal.
+- **Saving** (unless `--no-save`): both policy files verbatim (`sim_policy`, de-duplicated), the run (`sim_run`: pin `as_of`/`as_of_revision`, seed, draws, world hash, engine version, and in `params_json` the `gale_sim` policy ids, welfare weights, world size and embedder), one `sim_result` row per matching and metric (`placed_pct`, …; the baseline's prefixed `baseline.`, per-draw differences `delta.`), and with `--keep-draws` every draw's three matchings of the policy in `sim_draw` (per teacher a little-endian `u32` vacancy index, `u32::MAX` unplaced).
+- **`gale sim show <run>`** rebuilds the report from those rows: its `--plain` JSON equals the run's. **`--replay`** re-reads the stored pin and policy files, fails if the world no longer hashes the same, reruns on `--jobs` threads and fails unless every stored number (compared as bits) and kept draw is the same.
 
 ## Reproduce
 

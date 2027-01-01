@@ -82,9 +82,13 @@ impl MatchPolicy {
 
     /// A policy from TOML: the keys it sets over the DOE default.
     pub fn from_toml(text: &str) -> Result<Self, MatchError> {
+        Self::from_table(toml::from_str(text).map_err(MatchError::PolicyToml)?)
+    }
+
+    /// A policy from parsed TOML: the keys `user` sets over the DOE default.
+    pub(crate) fn from_table(user: toml::Table) -> Result<Self, MatchError> {
         let mut merged: toml::Table =
             toml::from_str(DOE_DEFAULT_TOML).expect("the bundled DOE policy parses");
-        let user: toml::Table = toml::from_str(text).map_err(MatchError::PolicyToml)?;
         merge(&mut merged, user);
         let policy: Self = merged.try_into().map_err(MatchError::PolicyToml)?;
         policy.validate()?;

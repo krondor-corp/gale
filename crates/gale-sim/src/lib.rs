@@ -67,7 +67,7 @@ pub mod welfare;
 mod world;
 
 pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
-pub use key::RunKey;
+pub use key::{world_hash, RunKey};
 pub use metrics::{Comparison, Metrics, SimError};
 pub use noise::{draw_seed, taste_noise, Side};
 pub use observe::{
