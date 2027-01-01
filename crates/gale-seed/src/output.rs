@@ -154,20 +154,25 @@ impl Rendered {
 
     /// Write every file into `dir`, creating it if needed.
     pub fn write_to(&self, dir: &Path) -> Result<(), SeedError> {
-        let io = |path: &Path| {
-            let path = path.display().to_string();
-            move |source| SeedError::Io { path, source }
-        };
-        std::fs::create_dir_all(dir).map_err(io(dir))?;
-        for (name, body) in &self.files {
-            let path = dir.join(name);
-            std::fs::write(&path, body).map_err(io(&path))?;
-        }
-        Ok(())
+        write_files(dir, &self.files)
     }
 }
 
-fn pretty<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
+/// Write each `(name, body)` into `dir`, creating it if needed.
+pub(crate) fn write_files(dir: &Path, files: &BTreeMap<&str, String>) -> Result<(), SeedError> {
+    let io = |path: &Path| {
+        let path = path.display().to_string();
+        move |source| SeedError::Io { path, source }
+    };
+    std::fs::create_dir_all(dir).map_err(io(dir))?;
+    for (name, body) in files {
+        let path = dir.join(name);
+        std::fs::write(&path, body).map_err(io(&path))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn pretty<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
     let mut s = serde_json::to_string_pretty(value)?;
     s.push('\n');
     Ok(s)
