@@ -22,4 +22,19 @@ pub enum DataError {
 
     #[error("unknown certificate area `{value}` in row {row}")]
     InvalidArea { row: usize, value: String },
+
+    #[error("unknown license area `{value}` in row {row}")]
+    InvalidLicenseArea { row: usize, value: String },
+
+    #[error("unknown instructional setting `{value}` in row {row}")]
+    InvalidSetting { row: usize, value: String },
+
+    #[error("unknown subject `{value}` in row {row}")]
+    InvalidSubject { row: usize, value: String },
+
+    #[error("invalid NYSED certificate code `{value}` in row {row}")]
+    InvalidCertificateCode { row: usize, value: String },
+
+    #[error("invalid grade span `{value}` in row {row}")]
+    InvalidGradeSpan { row: usize, value: String },
 }
