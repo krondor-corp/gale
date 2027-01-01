@@ -49,6 +49,9 @@ nalgebra = "0.35"
 rand = { version = "0.10", default-features = false, features = ["alloc"] }
 rand_chacha = { version = "0.10", default-features = false }
 
+# Hashing (gale-store: sim policies are de-duplicated by SHA-256)
+sha2 = "0.10"
+
 # Utility
 thiserror = "1.0"
 dirs = "5.0"
