@@ -41,8 +41,10 @@
 //! ([`taste_noise`]), so a baseline and a what-if share it. Draws run in
 //! parallel and are reduced in draw order: any number of threads gives
 //! byte-identical results. A blocking pair in either deferred-acceptance
-//! matching fails the run. [`Run`] reports a [`MetricsSummary`] (mean and
-//! 95% interval) per matching, keyed by [`RunKey`].
+//! matching fails the run. Welfare-max can be skipped
+//! ([`MonteCarlo::welfare_max`]), which leaves the deferred-acceptance
+//! results unchanged. [`Run`] reports a [`MetricsSummary`] (mean and 95%
+//! interval) per matching, keyed by [`RunKey`].
 
 pub mod estimate;
 mod key;

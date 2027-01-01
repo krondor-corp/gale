@@ -35,24 +35,24 @@ Its tests recover a planted hazard over 200 replications of 4,000 teachers (cove
 `gale_sim::MonteCarlo` is the workspace version of the trials loop above. Given `(world, policy, seed, draws)`:
 
 - Draw `d` has seed `draw_seed(seed, d)` (SplitMix64). The Gumbel taste noise on a pair is ChaCha8 keyed by `(draw seed, teacher, school, side)`, scaled by `World::taste_noise`. It is a function of the pair alone: it doesn't change with list order, with which other pairs exist, or with the policy. A baseline and a what-if therefore see the same noise (common random numbers), and `compare` reports per-draw deltas.
-- Each draw scores pairs, filters eligibility and outside options, builds the instance, runs deferred acceptance with each side proposing, rebuilds each matching with `Matching::from_assignments`, and checks it with `is_stable`. A blocking pair is a bug and fails the run. It then solves for the welfare-max matching (`gale_sim::welfare`, exact min-cost flow), whose blocking pairs are counted as a result, never an error. Only metrics are kept (all three matchings too with `keep_draws`).
+- Each draw scores pairs, filters eligibility and outside options, builds the instance, runs deferred acceptance with each side proposing, rebuilds each matching with `Matching::from_assignments`, and checks it with `is_stable`. A blocking pair is a bug and fails the run. It then solves for the welfare-max matching (`gale_sim::welfare`, exact min-cost flow), whose blocking pairs are counted as a result, never an error. Only metrics are kept (the matchings too with `keep_draws`).
+- `MonteCarlo::welfare_max` (default `true`) can turn the solver off. Then no draw runs it, `ComparisonSummary::welfare_max` and each kept draw's `welfare_max` are `None` (left out of the JSON), and both DA summaries and matchings are byte-identical to a run with it on: the DA matchings' `welfare_normalized` needs only the objective's normalisation, not its solution. Whether it ran is in the `RunKey`, so the two are different runs of the same world and policy.
 - Draws run in parallel on `jobs` threads. Results are reduced in draw order with sequential sums, so any `jobs` gives byte-identical results.
-- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, raw welfare, `welfare_normalized` (the welfare-max objective: each side at unit variance over acceptable pairs, weights `1,1`, so welfare-max is never below a DA matching on it), blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, engine version).
+- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, raw welfare, `welfare_normalized` (the welfare-max objective: each side at unit variance over acceptable pairs, weights `1,1`, so welfare-max is never below a DA matching on it), blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, `welfare_max`, engine version).
 
 ### Benchmark
 
-`make bench` (`crates/gale-sim/benches/monte_carlo.rs`): a synthetic market of 70,000 teachers, 1,800 schools and 20 candidate schools per teacher (1.4M pairs), with `hts_bonus = 1.0`. It ran on a box limited to 2 CPUs (cgroup quota), release build:
+`make bench` (`crates/gale-sim/benches/monte_carlo.rs`): a synthetic market of 70,000 teachers, 1,800 schools and 20 candidate schools per teacher (1.4M pairs), with `hts_bonus = 1.0`. It ran on a box limited to 2 CPUs (cgroup quota), release build, Criterion's median of 10 samples:
 
-| Run | Time | Peak RSS |
-|-----|------|----------|
-| World only (no draws) | — | 86 MB |
-| 1 draw, 1 job | 0.38 s | 187 MB |
-| 16 draws, 8 jobs | 4.3 s | 900 MB |
+| Run | Welfare-max | Time |
+|-----|-------------|------|
+| 1 draw, 1 job | off | 0.56 s |
+| 24 draws, default jobs (2 here) | off | 6.4 s |
+| 1 draw, 1 job | on | 44 s |
 
-Those numbers predate welfare-max in every draw. The welfare-max solver routes one teacher at a time along a shortest augmenting path, so it costs what those searches touch, and in a crowded market they grow with its size. Timed on the same synthetic markets (one draw, one job, release, 2 CPUs), the whole draw takes 0.11 s at 2,000 teachers, 1.0 s at 8,000, 6.2 s at 20,000 and about 65 s at 70,000, nearly all of it welfare-max.
-| 24 draws, default jobs (2 here) | 4.4 s | 300 MB |
+Without welfare-max, a draw is taste noise (2.8M ChaCha8 keyings), scoring, ranking, both DA runs, both stability checks, the welfare objective's normalisation (for `welfare_normalized`) and metrics. Time scales with available cores: with 2 CPUs, 24 draws take about 24 × 0.56 / 2 s. Each draw in flight adds about 100 MB (measured before welfare-max: 86 MB for the world alone, 187 MB for one draw, 900 MB for 16 draws on 8 jobs), so memory grows with `jobs`, not with `draws`.
 
-One draw is about 0.38 CPU-seconds: about 0.14 s of taste noise (2.8M ChaCha8 keyings), and the rest is scoring, ranking, both DA runs, both stability checks and metrics. Each draw in flight adds about 100 MB, so memory grows with `jobs`, not with `draws`. Time scales with available cores: with 2 CPUs, 24 draws take about 24 × 0.38 / 2 s.
+With welfare-max on, the solver is nearly all of the draw: about 44 s of it, against about 0.4 s for both DA runs together. It routes one teacher at a time along a shortest augmenting path, so it costs what those searches touch, and in a crowded market they grow with its size. Earlier timings on the same synthetic markets (one draw, one job, release, 2 CPUs) put the whole draw at 0.11 s for 2,000 teachers, 1.0 s for 8,000, 6.2 s for 20,000 and about 65 s for 70,000. For NYC-scale sweeps that don't need it, set `welfare_max: false`.
 
 ## Reproduce
 
