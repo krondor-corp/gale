@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar` and `seed world` (deterministic mock data). Matching commands (`gale match`) come next.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data) and `history ingest`/`history check` (dated hiring events). Matching commands (`gale match`) come next.
 
 ## Install
 
@@ -19,6 +19,8 @@ gale --plain version                            # the same, as JSON
 gale db path                                    # where the database lives: $GALE_HOME/gale.db
 gale db init                                    # initialize $GALE_HOME/gale.db (WAL + migrations)
 gale ingest feed.jsonl [--schema doe]           # ingest nodes, edges, and attrs as one revision
+gale history ingest events.jsonl                # load dated hiring events as one revision
+gale history check                              # which event kinds exist, and what is missing
 gale trait set alice prefers ps-11 --weight 0.9 # set an edge trait (append-only)
 gale trait set alice years_experience --value 5 # set a scalar attribute
 gale trait unset alice prefers ps-11            # close an open trait without deleting
@@ -31,7 +33,7 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
 
-`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
+`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format, [`docs/history.md`](docs/history.md) for hiring-history events and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
 ## Crates
 
