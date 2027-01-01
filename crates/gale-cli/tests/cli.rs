@@ -613,6 +613,64 @@ fn alice_seeds_a_world_twice_gets_the_same_bytes_and_ingests_it_under_schema_doe
 }
 
 #[test]
+fn alice_writes_the_nobody_licensed_scenario_and_the_match_leaves_its_seat_open() {
+    let home = tempfile::tempdir().unwrap();
+
+    // `--list` names every planted scenario.
+    let list = parse_json(&gale(
+        home.path(),
+        &["seed", "scenario", "--list", "--plain"],
+    ));
+    let names: Vec<&str> = list["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 7);
+    assert!(names.contains(&"nobody-licensed"));
+
+    // Writing one gives its rows, expect.json and truth.json.
+    let dir = home.path().join("nobody-licensed");
+    let out = dir.to_str().unwrap();
+    let written = parse_json(&gale(
+        home.path(),
+        &[
+            "seed",
+            "scenario",
+            "nobody-licensed",
+            "--out",
+            out,
+            "--plain",
+        ],
+    ));
+    assert_eq!(written["scenario"]["name"], "nobody-licensed");
+    let expect: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("expect.json")).unwrap()).unwrap();
+    let truth: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
+    assert_eq!(truth["scenario"], "nobody-licensed");
+    let as_of = expect["as_of"].as_str().unwrap();
+
+    // Ingested and matched at its as-of, the vacancy stays open: no_eligible.
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+    let rows = dir.join("ingest.jsonl");
+    let rows = rows.to_str().unwrap();
+    let ingest = gale(
+        home.path(),
+        &["ingest", rows, "--schema", "doe", "--at", as_of, "--plain"],
+    );
+    assert_eq!(parse_json(&ingest)["changed"], true);
+    let run = parse_json(&gale(home.path(), &["match", "--as-of", as_of, "--plain"]));
+    let open = &run["run"]["summary"]["open_vacancies"];
+    assert_eq!(open, &expect["open"]);
+
+    // An unknown scenario is an error.
+    let nope = gale(home.path(), &["seed", "scenario", "nope", "--out", out]);
+    assert!(!nope.status.success());
+}
+
+#[test]
 fn an_unknown_command_fails() {
     let home = tempfile::tempdir().unwrap();
     let out = gale(home.path(), &["nope"]);
