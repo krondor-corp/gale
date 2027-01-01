@@ -25,6 +25,7 @@ pub struct MetricsSummary {
     pub hts_fill_pct: MeanInterval,
     pub other_fill_pct: MeanInterval,
     pub welfare: MeanInterval,
+    pub welfare_normalized: MeanInterval,
     pub blocking_pairs: MeanInterval,
     pub differ_from_applicant_opt: MeanInterval,
 }
@@ -34,9 +35,7 @@ pub struct MetricsSummary {
 pub struct ComparisonSummary {
     pub applicant_opt: MetricsSummary,
     pub school_opt: MetricsSummary,
-    /// Present only if every draw measured a welfare-maximizing matching.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub welfare_max: Option<MetricsSummary>,
+    pub welfare_max: MetricsSummary,
 }
 
 impl ComparisonSummary {
@@ -56,19 +55,14 @@ impl ComparisonSummary {
         policy: &[Comparison],
         summarize: impl Fn(&[Metrics], &[Metrics]) -> Option<MetricsSummary>,
     ) -> Option<Self> {
-        let pick = |draws: &[Comparison], f: fn(&Comparison) -> Option<&Metrics>| {
-            draws
-                .iter()
-                .map(|c| f(c).cloned())
-                .collect::<Option<Vec<_>>>()
+        let pick = |draws: &[Comparison], f: fn(&Comparison) -> &Metrics| {
+            draws.iter().map(|c| f(c).clone()).collect::<Vec<_>>()
         };
-        let by = |f: fn(&Comparison) -> Option<&Metrics>| {
-            summarize(&pick(baseline, f)?, &pick(policy, f)?)
-        };
+        let by = |f: fn(&Comparison) -> &Metrics| summarize(&pick(baseline, f), &pick(policy, f));
         Some(Self {
-            applicant_opt: by(|c| Some(&c.applicant_opt))?,
-            school_opt: by(|c| Some(&c.school_opt))?,
-            welfare_max: by(|c| c.welfare_max.as_ref()),
+            applicant_opt: by(|c| &c.applicant_opt)?,
+            school_opt: by(|c| &c.school_opt)?,
+            welfare_max: by(|c| &c.welfare_max)?,
         })
     }
 }
@@ -114,19 +108,20 @@ impl MetricsSummary {
         )
     }
 
-    fn of_fields(draws: impl Iterator<Item = [f64; 6]>) -> Option<Self> {
-        let mut columns: [Vec<f64>; 6] = Default::default();
+    fn of_fields(draws: impl Iterator<Item = [f64; 7]>) -> Option<Self> {
+        let mut columns: [Vec<f64>; 7] = Default::default();
         for row in draws {
             for (column, value) in columns.iter_mut().zip(row) {
                 column.push(value);
             }
         }
-        let [placed, hts, other, welfare, blocking, differ] = columns;
+        let [placed, hts, other, welfare, normalized, blocking, differ] = columns;
         Some(Self {
             placed_pct: MeanInterval::of(&placed)?,
             hts_fill_pct: MeanInterval::of(&hts)?,
             other_fill_pct: MeanInterval::of(&other)?,
             welfare: MeanInterval::of(&welfare)?,
+            welfare_normalized: MeanInterval::of(&normalized)?,
             blocking_pairs: MeanInterval::of(&blocking)?,
             differ_from_applicant_opt: MeanInterval::of(&differ)?,
         })
@@ -134,12 +129,13 @@ impl MetricsSummary {
 }
 
 /// A [`Metrics`] as numbers, in [`MetricsSummary`] field order.
-fn fields(m: &Metrics) -> [f64; 6] {
+fn fields(m: &Metrics) -> [f64; 7] {
     [
         m.placed_pct,
         m.hts_fill_pct,
         m.other_fill_pct,
         m.welfare,
+        m.welfare_normalized,
         m.blocking_pairs,
         m.differ_from_applicant_opt as f64,
     ]
@@ -155,6 +151,7 @@ mod tests {
             hts_fill_pct: 0.0,
             other_fill_pct: 0.0,
             welfare: 0.0,
+            welfare_normalized: 0.0,
             blocking_pairs: 0.0,
             differ_from_applicant_opt: 0,
         }

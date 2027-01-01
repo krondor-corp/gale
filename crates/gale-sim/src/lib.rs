@@ -14,8 +14,10 @@
 //! 3. [`build_instance`] ranks by utility and drops pairs below either
 //!    side's outside option.
 //!
-//! [`Comparison::run`] runs deferred acceptance both ways on that instance
-//! and reports [`Metrics`] for each matching.
+//! [`Comparison::run`] runs deferred acceptance both ways on that instance,
+//! solves for the welfare-max matching ([`WelfareObjective::solve`]: exact
+//! min-cost flow over per-side normalised utilities, see [`welfare`]), and
+//! reports [`Metrics`] for each of the three.
 //!
 //! # Estimation
 //!
@@ -50,6 +52,7 @@ mod pipeline;
 mod policy;
 mod runner;
 mod summary;
+pub mod welfare;
 pub mod survival;
 mod world;
 
@@ -63,6 +66,7 @@ pub use policy::{
 };
 pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
 pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
+pub use welfare::{WelfareError, WelfareMax, WelfareObjective, WelfareWeights};
 pub use survival::{DiscreteHazard, FittedHazard, KaplanMeier, PersonPeriod, SurvivalError};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
