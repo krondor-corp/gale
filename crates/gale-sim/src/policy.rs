@@ -108,6 +108,12 @@ impl CertRule {
     pub fn new(name: impl Into<String>) -> Self {
         Self(name.into())
     }
+
+    /* Getters */
+
+    pub fn name(&self) -> &str {
+        &self.0
+    }
 }
 
 /// Parses `hts_bonus = 1.5`, `excessed_priority = "first"` or

@@ -251,6 +251,15 @@ pub enum DoeAttrKey {
     ShortageArea,
     Number,
     IsoCode,
+    ApplicantStatement,
+    HomeDistrict,
+    HomeBorough,
+    SchoolNeed,
+    Enrolment,
+    NeedIndex,
+    Lat,
+    Lon,
+    VacancyDescription,
 }
 
 impl DoeAttrKey {
@@ -266,13 +275,20 @@ impl DoeAttrKey {
             | Self::PrincipalRelease
             | Self::ResignedOn
             | Self::Statement
-            | Self::MaxCommuteMinutes => kind == K::Applicant,
+            | Self::MaxCommuteMinutes
+            | Self::ApplicantStatement
+            | Self::HomeDistrict
+            | Self::HomeBorough => kind == K::Applicant,
             Self::Dbn
             | Self::District
             | Self::GradeBand
             | Self::SchoolType
             | Self::HardToStaff
-            | Self::ShortageAreas => kind == K::School,
+            | Self::ShortageAreas
+            | Self::SchoolNeed
+            | Self::Enrolment
+            | Self::NeedIndex => kind == K::School,
+            Self::Lat | Self::Lon => matches!(kind, K::Applicant | K::School),
             Self::Borough => matches!(kind, K::School | K::District),
             Self::LicenseArea
             | Self::Setting
@@ -283,7 +299,8 @@ impl DoeAttrKey {
             | Self::PostingEnd
             | Self::OpenMarketStart
             | Self::OpenMarketEnd
-            | Self::Description => kind == K::Vacancy,
+            | Self::Description
+            | Self::VacancyDescription => kind == K::Vacancy,
             Self::GradeSpan => matches!(kind, K::Vacancy | K::Certificate | K::Extension),
             Self::Code => matches!(kind, K::Certificate | K::Extension | K::Borough),
             Self::Area => kind == K::Certificate,
@@ -333,6 +350,15 @@ impl FromStr for DoeAttrKey {
             "shortage_area" => Ok(Self::ShortageArea),
             "number" => Ok(Self::Number),
             "iso_code" => Ok(Self::IsoCode),
+            "applicant_statement" => Ok(Self::ApplicantStatement),
+            "home_district" => Ok(Self::HomeDistrict),
+            "home_borough" => Ok(Self::HomeBorough),
+            "school_need" => Ok(Self::SchoolNeed),
+            "enrolment" => Ok(Self::Enrolment),
+            "need_index" => Ok(Self::NeedIndex),
+            "lat" => Ok(Self::Lat),
+            "lon" => Ok(Self::Lon),
+            "vacancy_description" => Ok(Self::VacancyDescription),
             other => Err(other.to_string()),
         }
     }

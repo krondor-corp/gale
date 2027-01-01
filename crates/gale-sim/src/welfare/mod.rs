@@ -16,18 +16,21 @@
 //!
 //! # Solved exactly as min-cost flow
 //!
-//! It is a transportation problem: source to each teacher (capacity 1), each
-//! teacher to each school acceptable to both (capacity 1, cost `-w_ij`), each
-//! teacher straight to the sink (capacity 1, cost 0: staying unplaced), and
-//! each school to the sink (capacity = seats). Successive shortest paths
-//! solve it exactly on integer costs `round(w_ij * COST_SCALE)`, so the
-//! result is optimal for the rounded weights and within
+//! It is a transportation problem: each teacher is a supply of one unit,
+//! with an arc to each school acceptable to both (capacity 1, cost `-w_ij`)
+//! and one straight to the sink (capacity 1, cost 0: staying unplaced); each
+//! school has an arc to the sink (capacity = seats). Shortest augmenting
+//! paths (the Hungarian algorithm's scheme, teacher by teacher in index
+//! order) solve it exactly on integer costs `round(w_ij * COST_SCALE)`, so
+//! the result is optimal for the rounded weights and within
 //! `matched_pairs / COST_SCALE` of the real optimum. Nodes and arcs are
 //! added in a fixed order (teachers, then schools, by index), so ties are
 //! broken the same way on every run.
 //!
-//! Each teacher is one augmentation, a Dijkstra over the network:
-//! `O(teachers * pairs * log(teachers + schools))` in all.
+//! Each teacher is one Dijkstra search that stops at the sink, so it costs
+//! what it touches: short when the teacher finds a free seat, longer when it
+//! has to displace others along a chain. The worst case is
+//! `O(teachers * pairs * log(teachers + schools))`.
 
 mod flow;
 mod objective;
@@ -72,8 +75,13 @@ pub enum WelfareError {
     #[error("welfare weights must be finite and non-negative")]
     Weights,
 
-    #[error("utilities do not cover the instance's {teachers} teachers and {schools} schools")]
-    UtilitiesShape { teachers: usize, schools: usize },
+    #[error("utilities score {utilities} teachers but the instance has {instance}")]
+    Teachers { utilities: usize, instance: usize },
+
+    #[error(
+        "teacher {teacher} and school {school} are acceptable to each other but have no utility"
+    )]
+    MissingUtility { teacher: usize, school: usize },
 
     #[error("teacher {teacher} and school {school} have a weighted utility that is not finite or too large to scale")]
     Cost { teacher: usize, school: usize },

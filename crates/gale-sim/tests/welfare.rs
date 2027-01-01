@@ -6,8 +6,9 @@ use gale_engine::{
     Instance, Proposer,
 };
 use gale_sim::{
-    build_instance, Comparison, Eligibility, Features, PairFeatures, Policy, SchoolFeatures,
-    SimError, TeacherFeatures, Utilities, WelfareError, WelfareObjective, WelfareWeights, World,
+    build_instance, Comparison, Eligibility, Features, PairFeatures, PairUtility, Policy,
+    SchoolFeatures, SimError, TeacherFeatures, Utilities, WelfareError, WelfareObjective,
+    WelfareWeights, World,
 };
 
 const ALICE: ApplicantId = ApplicantId::new(0);
@@ -19,7 +20,7 @@ const PS_42: EmployerId = EmployerId::new(1);
 
 /// Alice, Bob and Carol; P.S. 11 and P.S. 42, one seat each.
 ///
-/// Alice and Bob can only teach at P.S. 11, Carol only at P.S. 42. P.S. 11
+/// Alice and Bob list only P.S. 11, Carol only P.S. 42. P.S. 11
 /// slightly prefers Alice (2.0) to Bob (1.8), but Bob wants it far more
 /// (3.0 to Alice's 1.0).
 fn bob_wants_ps_11_more_than_ps_11_wants_alice() -> World {
@@ -31,15 +32,11 @@ fn bob_wants_ps_11_more_than_ps_11_wants_alice() -> World {
         hard_to_staff: false,
         outside_option: 0.0,
     };
-    let pair = |teacher_value, school_value| PairFeatures {
+    let pair = |school: EmployerId, teacher_value, school_value| PairFeatures {
+        school: school.index(),
         eligibility: Eligibility::Eligible,
         teacher_value,
         school_value,
-    };
-    let off = PairFeatures {
-        eligibility: Eligibility::Ineligible,
-        teacher_value: 0.0,
-        school_value: 0.0,
     };
     World {
         teachers: vec!["Alice".into(), "Bob".into(), "Carol".into()],
@@ -49,19 +46,19 @@ fn bob_wants_ps_11_more_than_ps_11_wants_alice() -> World {
             teachers: vec![teacher; 3],
             schools: vec![school; 2],
             pairs: vec![
-                //       P.S. 11              P.S. 42
-                vec![pair(1.0, 2.0), off.clone()], // Alice
-                vec![pair(3.0, 1.8), off.clone()], // Bob
-                vec![off.clone(), pair(1.0, 1.0)], // Carol
+                vec![pair(PS_11, 1.0, 2.0)], // Alice
+                vec![pair(PS_11, 3.0, 1.8)], // Bob
+                vec![pair(PS_42, 1.0, 1.0)], // Carol
             ],
         },
+        taste_noise: 0.0,
     }
 }
 
 fn objective(world: &World, weights: WelfareWeights) -> (Instance, WelfareObjective) {
     let policy = Policy::default();
-    let instance = build_instance(world, &policy).unwrap();
     let utilities = Utilities::of(world, &policy).unwrap();
+    let instance = build_instance(world, &policy, &utilities);
     let objective = WelfareObjective::new(&instance, &utilities, weights).unwrap();
     (instance, objective)
 }
@@ -132,9 +129,15 @@ fn dave_and_erin_at_ps_11() -> (Instance, Utilities) {
         employer_prefs: vec![vec![erin, dave]],
         capacity: vec![2],
     };
+    let at_ps_11 = |u, v| {
+        vec![PairUtility {
+            school: PS_11.index(),
+            u,
+            v,
+        }]
+    };
     let utilities = Utilities {
-        u: vec![vec![-1.0], vec![2.0]],
-        v: vec![vec![-1.0, 2.0]],
+        pairs: vec![at_ps_11(-1.0, -1.0), at_ps_11(2.0, 2.0)],
     };
     (instance, utilities)
 }
@@ -153,7 +156,7 @@ fn dave_stays_unplaced_rather_than_fill_a_seat_at_negative_welfare() {
 }
 
 #[test]
-fn negative_or_infinite_weights_and_misshapen_utilities_are_errors() {
+fn bad_weights_and_missing_or_broken_utilities_are_errors() {
     let (instance, utilities) = dave_and_erin_at_ps_11();
 
     for weights in [
@@ -173,17 +176,28 @@ fn negative_or_infinite_weights_and_misshapen_utilities_are_errors() {
     }
 
     let mut short = utilities.clone();
-    short.u.pop();
+    short.pairs.pop();
     assert_eq!(
         WelfareObjective::new(&instance, &short, WelfareWeights::default()),
-        Err(SimError::Welfare(WelfareError::UtilitiesShape {
-            teachers: 2,
-            schools: 1,
+        Err(SimError::Welfare(WelfareError::Teachers {
+            utilities: 1,
+            instance: 2,
+        }))
+    );
+
+    // Erin is on P.S. 11's list, but nothing scores the pair.
+    let mut unscored = utilities.clone();
+    unscored.pairs[1].clear();
+    assert_eq!(
+        WelfareObjective::new(&instance, &unscored, WelfareWeights::default()),
+        Err(SimError::Welfare(WelfareError::MissingUtility {
+            teacher: 1,
+            school: 0,
         }))
     );
 
     let mut not_a_number = utilities;
-    not_a_number.v[0][1] = f64::NAN;
+    not_a_number.pairs[1][0].v = f64::NAN;
     assert_eq!(
         WelfareObjective::new(&instance, &not_a_number, WelfareWeights::default()),
         Err(SimError::Welfare(WelfareError::Cost {

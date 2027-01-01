@@ -6,20 +6,22 @@ use gale_engine::{
 };
 use gale_sim::welfare::COST_SCALE;
 use gale_sim::{
-    build_instance, Eligibility, Features, PairFeatures, Policy, SchoolFeatures, TeacherFeatures,
-    Utilities, WelfareObjective, WelfareWeights, World,
+    build_instance, Comparison, Eligibility, Features, MonteCarlo, PairFeatures, Policy,
+    SchoolFeatures, TeacherFeatures, Utilities, WelfareObjective, WelfareWeights, World,
 };
 use pathfinding::kuhn_munkres::kuhn_munkres;
 use pathfinding::matrix::Matrix;
 use proptest::prelude::*;
+use rand::seq::SliceRandom;
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
 // --- Random worlds ---
 
 /// A random world of `teachers` teachers and `schools` schools with 0-2
-/// seats each. About one pair in six is ineligible, and outside options
-/// push some eligible pairs off the lists too.
+/// seats each and some taste noise. Each teacher lists about six schools in
+/// seven, in shuffled order; about one listed pair in six is ineligible, and
+/// outside options push some eligible pairs off the lists too.
 fn random_world(seed: u64, teachers: usize, schools: usize) -> World {
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let features = Features {
@@ -37,8 +39,11 @@ fn random_world(seed: u64, teachers: usize, schools: usize) -> World {
             .collect(),
         pairs: (0..teachers)
             .map(|_| {
-                (0..schools)
-                    .map(|_| PairFeatures {
+                let listed: Vec<usize> = (0..schools).filter(|_| rng.random_bool(0.85)).collect();
+                let mut row: Vec<PairFeatures> = listed
+                    .into_iter()
+                    .map(|school| PairFeatures {
+                        school,
                         eligibility: if rng.random_bool(0.85) {
                             Eligibility::Eligible
                         } else {
@@ -47,7 +52,9 @@ fn random_world(seed: u64, teachers: usize, schools: usize) -> World {
                         teacher_value: rng.random_range(-1.0..3.0),
                         school_value: rng.random_range(-1.0..3.0),
                     })
-                    .collect()
+                    .collect();
+                row.shuffle(&mut rng);
+                row
             })
             .collect(),
     };
@@ -56,6 +63,7 @@ fn random_world(seed: u64, teachers: usize, schools: usize) -> World {
         schools: (0..schools).map(|j| format!("P.S. {}", 11 + j)).collect(),
         seats: (0..schools).map(|_| rng.random_range(0..=2)).collect(),
         features,
+        taste_noise: rng.random_range(0.0..1.0),
     }
 }
 
@@ -82,8 +90,8 @@ struct Case {
 
 fn case(world: &World, weights: WelfareWeights) -> Case {
     let policy = Policy::default();
-    let instance = build_instance(world, &policy).unwrap();
-    let utilities = Utilities::of(world, &policy).unwrap();
+    let utilities = Utilities::drawn(world, &policy, 7).unwrap();
+    let instance = build_instance(world, &policy, &utilities);
     let objective = WelfareObjective::new(&instance, &utilities, weights).unwrap();
     Case {
         instance,
@@ -113,7 +121,7 @@ fn brute_force(case: &Case) -> f64 {
             let listed = instance.employer_prefs[j].iter().any(|a| a.index() == i);
             if listed && seats[j] > 0 {
                 seats[j] -= 1;
-                let w = case.objective.weight(i, j);
+                let w = case.objective.weight(i, j).unwrap();
                 go(case, i + 1, seats, so_far + w, best);
                 seats[j] += 1;
             }
@@ -147,7 +155,7 @@ fn hungarian(case: &Case) -> f64 {
         let acceptable = instance.applicant_prefs[i].contains(&school)
             && instance.employer_prefs[j].iter().any(|a| a.index() == i);
         if acceptable {
-            (case.objective.weight(i, j) * SCALE).round() as i64
+            (case.objective.weight(i, j).unwrap() * SCALE).round() as i64
         } else {
             FORBIDDEN
         }
@@ -252,5 +260,34 @@ proptest! {
         prop_assert_eq!(&case.objective.solve().unwrap(), &best);
         let again = self::case(&world, random_weights(seed));
         prop_assert_eq!(again.objective.solve().unwrap(), best);
+    }
+}
+
+proptest! {
+    #[test]
+    fn welfare_max_never_scores_below_either_stable_matching_on_welfare_normalized(
+        seed in any::<u64>(),
+        teachers in 0usize..=20,
+        schools in 1usize..=6,
+    ) {
+        let world = random_world(seed, teachers, schools);
+        let slack = teachers as f64 / COST_SCALE + 1e-9;
+
+        // --- One noiseless comparison ---
+        let c = Comparison::run(&world, &Policy::default()).unwrap();
+        let best = c.welfare_max.welfare_normalized;
+        prop_assert!(best >= c.applicant_opt.welfare_normalized - slack);
+        prop_assert!(best >= c.school_opt.welfare_normalized - slack);
+        prop_assert_eq!(c.applicant_opt.blocking_pairs, 0.0);
+
+        // --- A few noisy Monte Carlo draws: welfare-max's blocking pairs
+        // are counted, never a failed run, and it wins in every draw, so
+        // on average too ---
+        let runner = MonteCarlo { jobs: 1, ..MonteCarlo::new(seed, 3) };
+        let s = runner.run(&world, &Policy::default()).unwrap().summary;
+        let best = s.welfare_max.welfare_normalized.mean;
+        prop_assert!(best >= s.applicant_opt.welfare_normalized.mean - slack);
+        prop_assert!(best >= s.school_opt.welfare_normalized.mean - slack);
+        prop_assert!(s.welfare_max.blocking_pairs.mean >= 0.0);
     }
 }

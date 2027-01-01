@@ -83,7 +83,13 @@ pub(crate) fn real_schools() -> &'static [RealSchool] {
 /// Parses `dbn,name,district,borough,band`. Names may be quoted and hold
 /// commas, so the last three fields are split off from the right.
 fn parse_line(line: &'static str) -> Option<RealSchool> {
-    let mut fields = line.rsplitn(4, ',');
+    // Columns: dbn,name,district,borough,band,lat,lon,enrolment,need_index.
+    // Names may hold commas, so split from the right and drop the four
+    // trailing numeric columns (only dbn, name, borough and band are used).
+    let mut fields = line.rsplitn(8, ',');
+    for _ in 0..4 {
+        fields.next()?;
+    }
     let band = match fields.next()? {
         "elementary" | "k8" => Band::Elem,
         "middle" | "high" | "6-12" => Band::Secondary,

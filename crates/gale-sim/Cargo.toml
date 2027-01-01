@@ -18,13 +18,19 @@ workspace = true
 [dependencies]
 gale-engine = { path = "../gale-engine" }
 nalgebra = { workspace = true }
-rand = { workspace = true }
 rand_chacha = { workspace = true }
 rayon = { workspace = true }
+serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+criterion = { workspace = true }
 # Hungarian-algorithm oracle for the welfare-max solver's tests.
 pathfinding = { workspace = true }
 proptest = { workspace = true }
+rand = { workspace = true }
 serde_json = { workspace = true }
+
+[[bench]]
+name = "monte_carlo"
+harness = false

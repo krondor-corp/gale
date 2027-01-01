@@ -24,6 +24,8 @@ crate::command_enum! {
     #[command(subcommand)] (Graph, ops::Graph),
     /// Ingest nodes, edges and attributes from a JSONL file.
     (Ingest, ops::Ingest),
+    /// Generate deterministic mock data.
+    #[command(subcommand)] (Seed, ops::Seed),
     /// Find nodes most similar to a node by semantic embeddings and shared graph neighbors.
     (Similar, ops::Similar),
     /// Set, unset or inspect traits on a node.

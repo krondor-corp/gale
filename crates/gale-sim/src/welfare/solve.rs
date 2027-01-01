@@ -3,6 +3,7 @@
 use gale_engine::{EmployerId, Matching};
 
 use super::flow::Network;
+use super::objective::cost;
 use super::{WelfareMax, WelfareObjective};
 use crate::metrics::SimError;
 
@@ -11,19 +12,17 @@ impl WelfareObjective {
     /// acceptable to both or unplaced, no school over its seats.
     pub fn solve(&self) -> Result<WelfareMax, SimError> {
         let (teachers, schools) = (self.instance.applicants, self.instance.employers);
-        let source = 0;
-        let teacher_node = |i: usize| 1 + i;
-        let school_node = |j: usize| 1 + teachers + j;
-        let sink = 1 + teachers + schools;
+        let teacher_node = |i: usize| i;
+        let school_node = |j: usize| teachers + j;
+        let sink = teachers + schools;
 
         let mut net = Network::new(sink + 1);
         let mut pair_arcs = Vec::with_capacity(teachers);
-        for i in 0..teachers {
-            net.add_arc(source, teacher_node(i), 1, 0);
-            let arcs: Vec<(usize, usize)> = self.acceptable[i]
+        for (i, row) in self.acceptable.iter().enumerate() {
+            let arcs: Vec<(usize, usize)> = row
                 .iter()
-                .map(|&j| {
-                    let cost = self.cost(i, j).expect("costs are checked in new");
+                .map(|&(j, w)| {
+                    let cost = cost(w).expect("costs are checked in new");
                     (j, net.add_arc(teacher_node(i), school_node(j), 1, -cost))
                 })
                 .collect();
@@ -33,7 +32,11 @@ impl WelfareObjective {
         for (j, &seats) in self.instance.capacity.iter().enumerate() {
             net.add_arc(school_node(j), sink, i64::from(seats), 0);
         }
-        net.min_cost_max_flow(source, sink);
+        for i in 0..teachers {
+            // The unplaced arc always leads to the sink.
+            let routed = net.route(teacher_node(i), sink);
+            debug_assert!(routed, "teacher {i} has an unplaced arc");
+        }
 
         let assignments = pair_arcs
             .iter()

@@ -4,6 +4,7 @@ members = [
     "crates/gale-cli",
     "crates/gale-doe",
     "crates/gale-engine",
+    "crates/gale-seed",
     "crates/gale-semantic",
     "crates/gale-sim",
     "crates/gale-store",
@@ -45,9 +46,13 @@ wasm-bindgen = "0.2"
 # Simulation (gale-sim): parallel Monte Carlo, linear algebra, seeded RNG
 rayon = "1.12"
 nalgebra = "0.35"
-# No default features: no OS RNG (`thread_rng`, `getrandom`); seeds are always passed in.
 rand = { version = "0.10", default-features = false, features = ["alloc"] }
+# No default features: no OS RNG (`getrandom`); seeds are always passed in.
 rand_chacha = { version = "0.10", default-features = false }
+# Seeded mock worlds (gale-seed pins its own rand_chacha 0.9 to keep its committed hashes); sha2 also de-duplicates sim policies in gale-store
+sha2 = "0.10"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
 
 # Utility
 thiserror = "1.0"

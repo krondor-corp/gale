@@ -11,119 +11,109 @@ use crate::pipeline::Utilities;
 #[derive(Debug, Clone, PartialEq)]
 pub struct WelfareObjective {
     pub(super) instance: Instance,
-    /// `w[i][j] = wa * u_ij / sd_u + ws * v_ji / sd_v`, for every pair.
-    w: Vec<Vec<f64>>,
-    /// Schools acceptable to each teacher and to which the teacher is
-    /// acceptable, in index order.
-    pub(super) acceptable: Vec<Vec<usize>>,
+    /// Per teacher, each school acceptable to both sides with the pair's
+    /// weight `wa * u_ij / sd_u + ws * v_ji / sd_v`, by school index.
+    pub(super) acceptable: Vec<Vec<(usize, f64)>>,
 }
 
 impl WelfareObjective {
     /// Normalises each side's utilities over `instance`'s acceptable pairs
-    /// and weights them.
+    /// and weights them. `utilities` must score every acceptable pair (the
+    /// ones `instance` was built from do).
     pub fn new(
         instance: &Instance,
         utilities: &Utilities,
         weights: WelfareWeights,
     ) -> Result<Self, SimError> {
         instance.validate()?;
-        let (teachers, schools) = (instance.applicants, instance.employers);
         let valid = |x: f64| x.is_finite() && x >= 0.0;
         if !valid(weights.applicant) || !valid(weights.school) {
             return Err(WelfareError::Weights.into());
         }
-        let (u, v) = (&utilities.u, &utilities.v);
-        if u.len() != teachers
-            || v.len() != schools
-            || u.iter().any(|row| row.len() != schools)
-            || v.iter().any(|row| row.len() != teachers)
-        {
-            return Err(WelfareError::UtilitiesShape { teachers, schools }.into());
+        if utilities.pairs.len() != instance.applicants {
+            return Err(WelfareError::Teachers {
+                utilities: utilities.pairs.len(),
+                instance: instance.applicants,
+            }
+            .into());
         }
 
         // A pair is acceptable when it is on both lists.
-        let mut listed_by_school = vec![vec![false; schools]; teachers];
-        for (j, list) in instance.employer_prefs.iter().enumerate() {
-            for i in list {
-                listed_by_school[i.index()][j] = true;
-            }
-        }
-        let acceptable: Vec<Vec<usize>> = instance
-            .applicant_prefs
+        let listed_by: Vec<Vec<usize>> = instance
+            .employer_prefs
             .iter()
-            .enumerate()
-            .map(|(i, list)| {
-                let mut js: Vec<usize> = list
-                    .iter()
-                    .map(|j| j.index())
-                    .filter(|&j| listed_by_school[i][j])
-                    .collect();
-                js.sort_unstable();
-                js
+            .map(|list| {
+                let mut is: Vec<usize> = list.iter().map(|i| i.index()).collect();
+                is.sort_unstable();
+                is
             })
             .collect();
-
-        let pairs = || {
-            acceptable
-                .iter()
-                .enumerate()
-                .flat_map(|(i, js)| js.iter().map(move |&j| (i, j)))
-        };
-        let u_scale = unit_variance_scale(pairs().map(|(i, j)| u[i][j]));
-        let v_scale = unit_variance_scale(pairs().map(|(i, j)| v[j][i]));
-        let w = (0..teachers)
-            .map(|i| {
-                (0..schools)
-                    .map(|j| {
-                        weights.applicant * u[i][j] * u_scale + weights.school * v[j][i] * v_scale
-                    })
-                    .collect()
-            })
-            .collect();
-
-        let objective = Self {
-            instance: instance.clone(),
-            w,
-            acceptable,
-        };
-        for (i, js) in objective.acceptable.iter().enumerate() {
-            for &j in js {
-                objective.cost(i, j)?;
+        let mut raw: Vec<Vec<(usize, f64, f64)>> = Vec::with_capacity(instance.applicants);
+        for (i, list) in instance.applicant_prefs.iter().enumerate() {
+            let mut row = Vec::with_capacity(list.len());
+            for j in list.iter().map(|j| j.index()) {
+                if listed_by[j].binary_search(&i).is_err() {
+                    continue;
+                }
+                let pair = utilities.get(i, j).ok_or(WelfareError::MissingUtility {
+                    teacher: i,
+                    school: j,
+                })?;
+                row.push((j, pair.u, pair.v));
             }
+            row.sort_unstable_by_key(|&(j, _, _)| j);
+            raw.push(row);
         }
-        Ok(objective)
+
+        let pairs = || raw.iter().flatten();
+        let u_scale = unit_variance_scale(pairs().map(|&(_, u, _)| u));
+        let v_scale = unit_variance_scale(pairs().map(|&(_, _, v)| v));
+        let mut acceptable = Vec::with_capacity(raw.len());
+        for (i, row) in raw.iter().enumerate() {
+            let mut weighted = Vec::with_capacity(row.len());
+            for &(j, u, v) in row {
+                let w = weights.applicant * u * u_scale + weights.school * v * v_scale;
+                cost(w).ok_or(WelfareError::Cost {
+                    teacher: i,
+                    school: j,
+                })?;
+                weighted.push((j, w));
+            }
+            acceptable.push(weighted);
+        }
+        Ok(Self {
+            instance: instance.clone(),
+            acceptable,
+        })
     }
 
     /* Getters */
 
-    /// Weighted, normalised utility of matching teacher `i` to school `j`.
-    pub fn weight(&self, i: usize, j: usize) -> f64 {
-        self.w[i][j]
+    /// Weighted, normalised utility of matching teacher `i` to school `j`,
+    /// if the pair is acceptable to both.
+    pub fn weight(&self, i: usize, j: usize) -> Option<f64> {
+        let row = self.acceptable.get(i)?;
+        let k = row.binary_search_by_key(&j, |&(school, _)| school).ok()?;
+        Some(row[k].1)
     }
 
     /// Welfare of `matching`: the sum of [`WelfareObjective::weight`] over
-    /// its matched pairs.
+    /// its matched pairs (a pair that is not acceptable adds nothing).
     pub fn welfare(&self, matching: &Matching) -> f64 {
         matching
             .applicant_assignments()
             .iter()
             .enumerate()
-            .filter_map(|(i, school)| school.map(|j| self.w[i][j.index()]))
+            .filter_map(|(i, school)| school.and_then(|j| self.weight(i, j.index())))
             .sum()
     }
+}
 
-    /// Integer cost of pair `(i, j)`: its weight times [`COST_SCALE`], rounded.
-    pub(super) fn cost(&self, i: usize, j: usize) -> Result<i64, WelfareError> {
-        let scaled = (self.w[i][j] * COST_SCALE).round();
-        if scaled.is_finite() && scaled.abs() <= MAX_COST {
-            Ok(scaled as i64)
-        } else {
-            Err(WelfareError::Cost {
-                teacher: i,
-                school: j,
-            })
-        }
-    }
+/// Integer cost of a pair of weight `w`: `w` times [`COST_SCALE`], rounded;
+/// `None` if that is not finite or exceeds the largest safe cost.
+pub(super) fn cost(w: f64) -> Option<i64> {
+    let scaled = (w * COST_SCALE).round();
+    (scaled.is_finite() && scaled.abs() <= MAX_COST).then_some(scaled as i64)
 }
 
 /// `1 / sd` of `values` (population standard deviation), or 1 when they are

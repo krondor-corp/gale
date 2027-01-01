@@ -41,6 +41,9 @@ pub enum StoreError {
         source: serde_json::Error,
     },
 
+    #[error("corrupt {field} in database: `{raw}`")]
+    CorruptEnum { field: &'static str, raw: String },
+
     #[error("ingest line {line}: {message}")]
     IngestLine { line: usize, message: String },
 
