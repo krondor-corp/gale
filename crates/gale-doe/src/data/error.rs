@@ -20,6 +20,12 @@ pub enum DataError {
     #[error("unknown school band `{value}` in row {row}")]
     InvalidBand { row: usize, value: String },
 
+    #[error("invalid coordinates ({lat}, {lon}) in row {row}")]
+    InvalidCoordinates { row: usize, lat: f64, lon: f64 },
+
+    #[error("economic need index `{value}` is outside 0..=1 in row {row}")]
+    InvalidNeedIndex { row: usize, value: f64 },
+
     #[error("unknown certificate area `{value}` in row {row}")]
     InvalidArea { row: usize, value: String },
 
