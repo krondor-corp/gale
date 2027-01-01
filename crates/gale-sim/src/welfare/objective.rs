@@ -26,8 +26,7 @@ impl WelfareObjective {
         weights: WelfareWeights,
     ) -> Result<Self, SimError> {
         instance.validate()?;
-        let valid = |x: f64| x.is_finite() && x >= 0.0;
-        if !valid(weights.applicant) || !valid(weights.school) {
+        if !weights.is_valid() {
             return Err(WelfareError::Weights.into());
         }
         if utilities.pairs.len() != instance.applicants {

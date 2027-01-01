@@ -36,6 +36,8 @@ crate::command_enum! {
     #[command(subcommand)] (Runs, ops::Runs),
     /// Generate deterministic mock data.
     #[command(subcommand)] (Seed, ops::Seed),
+    /// Simulate policies over many draws: applicant-optimal, school-optimal and welfare-max.
+    #[command(subcommand)] (Sim, ops::Sim),
     /// Find nodes most similar to a node by semantic embeddings and shared graph neighbors.
     (Similar, ops::Similar),
     /// Set, unset or inspect traits on a node.

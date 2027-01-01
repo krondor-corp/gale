@@ -24,6 +24,17 @@ pub enum ExcessedPriority {
     First,
 }
 
+/// What breaks an exact tie between two applicants a school scores the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tiebreak {
+    /// More years of service in the vacancy's license area first (UFT
+    /// seniority), then the seeded lottery.
+    Seniority,
+    /// The seeded lottery alone.
+    Lottery,
+}
+
 /// How an applicant scores a vacancy. See `policy/doe.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +62,7 @@ pub struct SchoolWeights {
     pub graph: f64,
     pub semantic: f64,
     pub excessed_priority: ExcessedPriority,
+    pub tiebreak: Tiebreak,
 }
 
 /// A complete match policy.
@@ -70,9 +82,13 @@ impl MatchPolicy {
 
     /// A policy from TOML: the keys it sets over the DOE default.
     pub fn from_toml(text: &str) -> Result<Self, MatchError> {
+        Self::from_table(toml::from_str(text).map_err(MatchError::PolicyToml)?)
+    }
+
+    /// A policy from parsed TOML: the keys `user` sets over the DOE default.
+    pub(crate) fn from_table(user: toml::Table) -> Result<Self, MatchError> {
         let mut merged: toml::Table =
             toml::from_str(DOE_DEFAULT_TOML).expect("the bundled DOE policy parses");
-        let user: toml::Table = toml::from_str(text).map_err(MatchError::PolicyToml)?;
         merge(&mut merged, user);
         let policy: Self = merged.try_into().map_err(MatchError::PolicyToml)?;
         policy.validate()?;
@@ -155,6 +171,7 @@ mod tests {
         let policy = MatchPolicy::doe_default();
         assert_eq!(policy.name, "doe-default");
         assert_eq!(policy.school.excessed_priority, ExcessedPriority::First);
+        assert_eq!(policy.school.tiebreak, Tiebreak::Seniority);
         assert_eq!(policy.applicant.incumbent, 1.5);
     }
 

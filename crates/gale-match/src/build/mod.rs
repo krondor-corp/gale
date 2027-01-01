@@ -7,12 +7,14 @@
 //!    hiring date;
 //! 2. score them (see [`score`]): applicants score vacancies, and each
 //!    school scores applicants for each of its vacancies, independently;
-//! 3. rank by priority, then score, then a seeded lottery, then external id;
+//! 3. rank by priority, then score, then (schools, under `tiebreak =
+//!    "seniority"`) seniority in the vacancy's license area, then a seeded
+//!    lottery, then external id;
 //! 4. keep the top `list_len`.
 //!
-//! The lottery breaks exact ties only: one number per candidate drawn from
-//! `(seed, external id)` (single-lottery tie-breaking), so a run is
-//! reproducible from its pin, policy and seed.
+//! Seniority and the lottery break exact ties only. The lottery draws one
+//! number per candidate from `(seed, external id)` (single-lottery
+//! tie-breaking), so a run is reproducible from its pin, policy and seed.
 
 pub mod score;
 
@@ -171,6 +173,7 @@ fn rank(list: &mut Vec<Ranked>, ids: &[&str], opts: BuildOptions) {
                     .partial_cmp(&x.score.total)
                     .unwrap_or(Ordering::Equal)
             })
+            .then_with(|| y.score.seniority.cmp(&x.score.seniority))
             .then_with(|| {
                 lottery(opts.seed, ids[x.candidate]).cmp(&lottery(opts.seed, ids[y.candidate]))
             })

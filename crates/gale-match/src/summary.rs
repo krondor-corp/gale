@@ -1,5 +1,5 @@
 //! What a run reports: who matched, who did not and why, which seats went
-//! unfilled, and how far down their lists each side had to go.
+//! unfilled and why, and how far down their lists each side had to go.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +19,33 @@ pub struct UnfilledSeats {
     pub seats: u64,
 }
 
+/// Why a vacancy kept open seats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenReason {
+    /// No applicant passed the hard eligibility rules for it.
+    NoEligible,
+    /// Some applicants were eligible, but too few of them ended up here.
+    Unclaimed,
+}
+
+impl OpenReason {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NoEligible => "no_eligible",
+            Self::Unclaimed => "unclaimed",
+        }
+    }
+}
+
+/// A vacancy left with open seats, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenVacancy {
+    pub vacancy: ExternalId,
+    pub open_seats: u32,
+    pub reason: OpenReason,
+}
+
 /// A run's headline numbers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunSummary {
@@ -33,6 +60,9 @@ pub struct RunSummary {
     pub unfilled_seats: u64,
     /// Unfilled seats by license area and borough, most first.
     pub unfilled: Vec<UnfilledSeats>,
+    /// Every vacancy with open seats, by external id, and why.
+    #[serde(default)]
+    pub open_vacancies: Vec<OpenVacancy>,
     /// Mean 1-based rank of their vacancy on matched applicants' own lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mean_applicant_rank: Option<f64>,
@@ -64,11 +94,21 @@ impl RunSummary {
         }
 
         let mut groups: BTreeMap<(LicenseArea, Borough), u64> = BTreeMap::new();
+        let mut open_vacancies = Vec::new();
         for (j, v) in market.vacancies.iter().enumerate() {
-            let open = u64::from(matching.unfilled_seats_of(EmployerId::new(j as u32)));
+            let open = matching.unfilled_seats_of(EmployerId::new(j as u32));
             if open > 0 {
                 let borough = market.school_of(v).profile.borough;
-                *groups.entry((v.vacancy.license_area, borough)).or_default() += open;
+                *groups.entry((v.vacancy.license_area, borough)).or_default() += u64::from(open);
+                open_vacancies.push(OpenVacancy {
+                    vacancy: v.node.external_id.clone(),
+                    open_seats: open,
+                    reason: if prefs.vacancy_eligible[j] == 0 {
+                        OpenReason::NoEligible
+                    } else {
+                        OpenReason::Unclaimed
+                    },
+                });
             }
         }
         let mut unfilled: Vec<UnfilledSeats> = groups
@@ -94,6 +134,7 @@ impl RunSummary {
             lost_out,
             unfilled_seats: matching.total_unfilled_seats(),
             unfilled,
+            open_vacancies,
             mean_applicant_rank: mean(&applicant_ranks),
             mean_vacancy_rank: mean(&vacancy_ranks),
             market_issues: market.issues.len(),

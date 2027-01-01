@@ -27,8 +27,8 @@ pub struct Metrics {
     /// Sum of raw `u_ij + v_ji` over matched pairs.
     pub welfare: f64,
     /// Welfare as welfare-max maximises it: each side normalised to unit
-    /// variance over acceptable pairs, weighted `1,1` (see
-    /// [`WelfareObjective`]). Welfare-max never scores below a
+    /// variance over acceptable pairs, weighted (`1,1` unless the run says
+    /// otherwise; see [`WelfareObjective`]). Welfare-max never scores below a
     /// deferred-acceptance matching on this one.
     pub welfare_normalized: f64,
     /// Blocking pairs of the matching (mean over runs).
@@ -45,8 +45,8 @@ pub struct Comparison {
     pub applicant_opt: Metrics,
     /// School-proposing deferred acceptance.
     pub school_opt: Metrics,
-    /// The welfare-maximizing matching (weights `1,1`), if it was solved
-    /// for. Its blocking pairs are a result, not an error.
+    /// The welfare-maximizing matching (weights `1,1` unless the run says
+    /// otherwise), if it was solved for. Its blocking pairs are a result, not an error.
     pub welfare_max: Option<Metrics>,
 }
 
@@ -150,13 +150,21 @@ impl Comparison {
     /// solver, and measures all three.
     pub fn run(world: &World, policy: &Policy) -> Result<Self, SimError> {
         let utilities = Utilities::of(world, policy)?;
-        Ok(Self::solve(world, policy, &utilities, deferred_acceptance, true)?.comparison)
+        Ok(Self::solve(
+            world,
+            policy,
+            &utilities,
+            deferred_acceptance,
+            true,
+            WelfareWeights::default(),
+        )?
+        .comparison)
     }
 
     /// Builds the instance from `utilities`, solves it both ways with
     /// `solver`, fails if either matching has a blocking pair, solves for
     /// welfare-max if `welfare_max` (whose blocking pairs are only counted),
-    /// and measures. The deferred-acceptance metrics are the same either
+    /// and measures, with welfare weighted by `weights`. The deferred-acceptance metrics are the same either
     /// way: `welfare_normalized` needs only the objective, not its solution.
     pub(crate) fn solve(
         world: &World,
@@ -164,11 +172,12 @@ impl Comparison {
         utilities: &Utilities,
         solver: Solver,
         welfare_max: bool,
+        weights: WelfareWeights,
     ) -> Result<Solved, SimError> {
         let instance = build_instance(world, policy, utilities);
         let applicant_opt = stable(&instance, solver, Proposer::Applicants)?;
         let school_opt = stable(&instance, solver, Proposer::Employers)?;
-        let objective = WelfareObjective::new(&instance, utilities, WelfareWeights::default())?;
+        let objective = WelfareObjective::new(&instance, utilities, weights)?;
         let welfare_max = if welfare_max {
             Some(objective.solve()?.matching)
         } else {

@@ -7,7 +7,7 @@ use gale_store::GraphSnapshot;
 
 use super::*;
 use crate::fixtures;
-use crate::policy::{ExcessedPriority, MatchPolicy};
+use crate::policy::{ExcessedPriority, MatchPolicy, SchoolWeights, Tiebreak};
 
 struct Built {
     market: Market,
@@ -16,7 +16,15 @@ struct Built {
 
 impl Built {
     fn new(policy: &MatchPolicy, opts: BuildOptions) -> Self {
-        let store = fixtures::store();
+        Self::with(policy, opts, "")
+    }
+
+    /// The fixture plus `extra` rows, ingested as a second revision.
+    fn with(policy: &MatchPolicy, opts: BuildOptions, extra: &str) -> Self {
+        let mut store = fixtures::store();
+        if !extra.is_empty() {
+            fixtures::ingest(&mut store, fixtures::june(1), extra);
+        }
         let snapshot = GraphSnapshot::at(None, store.db()).unwrap();
         let market = Market::from_snapshot(&snapshot);
         let signals = Signals::new(&market, &snapshot.index(), HashMap::new());
@@ -136,17 +144,7 @@ fn lists_are_truncated_to_the_list_length() {
 #[test]
 fn exact_ties_are_broken_by_the_seeded_lottery_the_same_way_every_time() {
     // Zero every weight: every score ties, and only the lottery orders.
-    let mut policy = MatchPolicy::doe_default();
-    policy.school = crate::policy::SchoolWeights {
-        stated: 0.0,
-        experience_years: 0.0,
-        excessed: 0.0,
-        bilingual_ext: 0.0,
-        cert_match: 0.0,
-        graph: 0.0,
-        semantic: 0.0,
-        excessed_priority: ExcessedPriority::None,
-    };
+    let policy = all_ties(Tiebreak::Lottery);
     let order = |seed| {
         let b = Built::new(&policy, BuildOptions { list_len: 20, seed });
         b.vacancy_list("vac:15K011:001")
@@ -162,4 +160,45 @@ fn exact_ties_are_broken_by_the_seeded_lottery_the_same_way_every_time() {
     };
     assert_eq!(order(7), by_lottery(7));
     assert_eq!(order(8), by_lottery(8));
+}
+
+#[test]
+fn among_exact_ties_the_senior_teacher_in_the_license_area_comes_first() {
+    // Every score ties; Bob has 12 years of math seniority, Alice 3.
+    let seniority = r#"
+{"type":"attr","node":"app:alice","key":"seniority_years","value":3}
+{"type":"attr","node":"app:bob","key":"seniority_years","value":12}
+"#;
+    let order = |tiebreak, seed| {
+        let opts = BuildOptions { list_len: 20, seed };
+        let b = Built::with(&all_ties(tiebreak), opts, seniority);
+        b.vacancy_list("vac:15K011:001")
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    // Under `tiebreak = "seniority"` Bob is first whatever the lottery says…
+    for seed in 0..8 {
+        assert_eq!(order(Tiebreak::Seniority, seed), ["app:bob", "app:alice"]);
+    }
+    // …while the lottery alone puts Alice first for some seed.
+    assert!((0..8).any(|seed| order(Tiebreak::Lottery, seed)[0] == "app:alice"));
+}
+
+/// The DOE default with every school weight zeroed, so every score ties.
+fn all_ties(tiebreak: Tiebreak) -> MatchPolicy {
+    let mut policy = MatchPolicy::doe_default();
+    policy.school = SchoolWeights {
+        stated: 0.0,
+        experience_years: 0.0,
+        excessed: 0.0,
+        bilingual_ext: 0.0,
+        cert_match: 0.0,
+        graph: 0.0,
+        semantic: 0.0,
+        excessed_priority: ExcessedPriority::None,
+        tiebreak,
+    };
+    policy
 }

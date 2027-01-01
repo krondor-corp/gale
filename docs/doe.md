@@ -253,6 +253,43 @@ kilometre.
 - **Free text:** `applicant_statement`, `school_need` and
   `vacancy_description` come from sentence templates, not a language model.
 
+## Planted Scenarios (`gale seed scenario`)
+
+Tiny hand-built markets whose right answer is known in advance, so the
+eligibility rules, the preference builder and the engine can be checked
+end to end. Each lives in its own file in `crates/gale-seed/src/scenarios/`;
+`gale seed scenario <name> --out DIR` writes it and `gale seed scenario
+--list` lists them. `gale-match`'s `tests/scenarios.rs` loads each into a
+fresh store, matches it from both sides under the DOE default policy, checks
+`expect.json` and the planted lists, and runs the engine's stability check.
+
+| Name | Setup | Right answer |
+|---|---|---|
+| `sole-eligible-ranks-last` | Only Alice holds the math certificate; P.S. 11 would rank Bob (20 years) above her | Alice is matched |
+| `nobody-licensed` | Nobody holds a math certificate | The vacancy stays open, `no_eligible` |
+| `expired-initial-excluded` | Alice's Initial certificate expired before the hiring date; Bob is otherwise equal | Bob is matched; Alice fails with `certificate_expired` |
+| `excessed-priority` | An excessed teacher and a higher-scoring new hire, one seat | The excessed teacher (`excessed_priority = "first"`) |
+| `omt-window-closed` | A transfer without a principal release on August 20, and a new hire | The transfer fails with `outside_transfer_window`; the new hire is matched |
+| `capacity-two` | Two seats, three applicants with 10, 5 and 0 years | The 0-year applicant is unmatched; stable |
+| `seniority-tiebreak` | Two teachers scored exactly the same, 3 and 12 years of seniority | The senior one (`tiebreak = "seniority"`; the lottery alone picks the other) |
+
+Each directory holds:
+
+- `ingest.jsonl`: 5 to 22 rows in the vocabulary above (`capacity-two` and
+  `seniority-tiebreak` need a row or two over 20).
+- `expect.json`: `as_of` (ingest with `--at` and match with `--as-of` at
+  it; its date is the hiring date), `matched` (applicant → vacancy),
+  `unmatched`, `ineligible` (applicant, vacancy and a `Reason` kind the
+  pair must fail with), `open` (vacancy, open seats and why:
+  `no_eligible` when nobody passed the hard rules, `unclaimed` when too few
+  of those who did ended up there) and `stable`.
+- `truth.json`: the preferences planted, as ranked lists rather than
+  utility coefficients, because priority and tie-breaks are not linear:
+  `{"version":1,"scenario":…,"teacher_prefs":{applicant:[vacancy,…]},
+  "school_prefs":{vacancy:[applicant,…]},"outside_option":0}`, best first,
+  over the pairs that pass the hard rules. They are the engine's input, so
+  the matching can be recomputed from them alone.
+
 ---
 
 ## Sources

@@ -1,6 +1,7 @@
 //! What identifies a Monte Carlo run, so its results can be stored and
 //! looked up: a hash of the world, an id of the policy, the seed, the number
-//! of draws, whether welfare-max was solved for, and the engine version.
+//! of draws, whether welfare-max was solved for and with which weights, and
+//! the engine version.
 //!
 //! Both hashes are FNV-1a over an explicit byte encoding, so they are the
 //! same on every platform and Rust version (unlike `std`'s `DefaultHasher`).
@@ -8,11 +9,13 @@
 use serde::Serialize;
 
 use crate::policy::{CertRuling, ExcessedPriority, Policy};
+use crate::runner::MonteCarlo;
+use crate::welfare::WelfareWeights;
 use crate::world::{Eligibility, World};
 
 /// Everything that determines a run's results. The number of worker threads
 /// is not part of it: results do not depend on it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RunKey {
     /// FNV-1a of the world (labels, seats, features, taste noise), in hex.
     pub world_hash: String,
@@ -23,24 +26,31 @@ pub struct RunKey {
     /// Whether each draw solved for welfare-max. Without it the summary has
     /// no welfare-max, so a run with it and one without are different runs.
     pub welfare_max: bool,
+    /// How each side's welfare was weighted: it changes `welfare_normalized`
+    /// and the welfare-max matching.
+    pub welfare_weights: WelfareWeights,
     /// `gale-engine`'s crate version.
     pub engine_version: String,
 }
 
 impl RunKey {
-    pub fn new(world: &World, policy: &Policy, seed: u64, draws: u32, welfare_max: bool) -> Self {
+    /// The key of running `world` under `policy` as `runner` says.
+    pub fn new(world: &World, policy: &Policy, runner: &MonteCarlo) -> Self {
         Self {
             world_hash: world_hash(world),
             policy_id: policy_id(policy),
-            seed,
-            draws,
-            welfare_max,
+            seed: runner.seed,
+            draws: runner.draws,
+            welfare_max: runner.welfare_max,
+            welfare_weights: runner.welfare_weights,
             engine_version: gale_engine::VERSION.to_string(),
         }
     }
 }
 
-fn world_hash(world: &World) -> String {
+/// FNV-1a of `world` (labels, seats, features, taste noise), in hex: the
+/// same world gives the same hash on every platform.
+pub fn world_hash(world: &World) -> String {
     let mut h = Fnv::new();
     h.labels(&world.teachers);
     h.labels(&world.schools);
@@ -162,39 +172,62 @@ mod tests {
         }
     }
 
+    fn runner(welfare_max: bool) -> MonteCarlo {
+        MonteCarlo {
+            welfare_max,
+            ..MonteCarlo::new(7, 100)
+        }
+    }
+
     #[test]
     fn the_same_world_and_policy_give_the_same_key() {
-        let a = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
-        let b = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
+        let a = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(true));
+        let b = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(true));
         assert_eq!(a, b);
         assert_eq!(a.engine_version, gale_engine::VERSION);
     }
 
     #[test]
     fn a_second_seat_at_ps_11_or_an_hts_bonus_changes_the_key() {
-        let base = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
+        let base = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(true));
 
         let mut bigger = ps_11_alone();
         bigger.seats[0] = 2;
         assert_ne!(
-            RunKey::new(&bigger, &Policy::default(), 7, 100, true).world_hash,
+            RunKey::new(&bigger, &Policy::default(), &runner(true)).world_hash,
             base.world_hash
         );
 
         let bonus = Policy::default().with(&PolicyDelta(vec![Override::HtsBonus(1.0)]));
         assert_ne!(
-            RunKey::new(&ps_11_alone(), &bonus, 7, 100, true).policy_id,
+            RunKey::new(&ps_11_alone(), &bonus, &runner(true)).policy_id,
             base.policy_id
         );
     }
 
     #[test]
     fn skipping_welfare_max_changes_the_key_but_not_the_world_or_policy() {
-        let with = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
-        let without = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, false);
+        let with = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(true));
+        let without = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(false));
 
         assert_ne!(with, without);
         assert_eq!(with.world_hash, without.world_hash);
         assert_eq!(with.policy_id, without.policy_id);
+    }
+
+    #[test]
+    fn weighing_schools_twice_as_much_changes_the_key() {
+        let even = RunKey::new(&ps_11_alone(), &Policy::default(), &runner(true));
+        let school_heavy = MonteCarlo {
+            welfare_weights: WelfareWeights {
+                applicant: 1.0,
+                school: 2.0,
+            },
+            ..runner(true)
+        };
+        let key = RunKey::new(&ps_11_alone(), &Policy::default(), &school_heavy);
+
+        assert_ne!(key, even);
+        assert_eq!(key.world_hash, even.world_hash);
     }
 }

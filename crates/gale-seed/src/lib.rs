@@ -11,6 +11,10 @@
 //! `data/seed/calendar.toml`: one ingest file and one history file per day,
 //! with hires made by the matcher (a [`Matcher`] the caller supplies).
 //!
+//! [`scenarios`] holds the planted scenarios: tiny hand-built markets, each
+//! with `expect.json` (the known right answer) and `truth.json` (the ranked
+//! lists it was planted with).
+//!
 //! Every random draw comes from a named stream seeded from `(seed, name)`,
 //! ids are sequential, output is sorted, and dates derive from `asof`: the
 //! same seed, data and binary give byte-identical files.
@@ -23,6 +27,7 @@ mod feed;
 mod output;
 mod rng;
 mod rows;
+pub mod scenarios;
 mod text;
 mod world;
 

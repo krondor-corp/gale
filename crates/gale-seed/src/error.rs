@@ -33,6 +33,16 @@ pub enum SeedError {
     #[error("generated row fails DOE validation: {0}")]
     InvalidRow(String),
 
+    #[error("no scenario named `{0}` (see `gale seed scenario --list`)")]
+    UnknownScenario(String),
+
+    #[error("scenario `{scenario}` has an invalid {file}: {reason}")]
+    InvalidScenario {
+        scenario: String,
+        file: String,
+        reason: String,
+    },
+
     #[error("io error writing {path}: {source}")]
     Io {
         path: String,

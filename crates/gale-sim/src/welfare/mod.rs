@@ -36,7 +36,10 @@ mod flow;
 mod objective;
 mod solve;
 
+use std::str::FromStr;
+
 use gale_engine::Matching;
+use serde::Serialize;
 use thiserror::Error;
 
 pub use objective::WelfareObjective;
@@ -51,7 +54,7 @@ pub const COST_SCALE: f64 = 1_000_000.0;
 const MAX_COST: f64 = (1u64 << 40) as f64;
 
 /// How much each side's (normalised) utility counts in welfare.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct WelfareWeights {
     /// Weight of teachers' utility `u_ij` (`wa`).
     pub applicant: f64,
@@ -69,11 +72,41 @@ impl Default for WelfareWeights {
     }
 }
 
+impl WelfareWeights {
+    /// Whether both weights are finite and non-negative.
+    pub fn is_valid(&self) -> bool {
+        let valid = |w: f64| w.is_finite() && w >= 0.0;
+        valid(self.applicant) && valid(self.school)
+    }
+}
+
+/// Parses `a,s`: the applicant weight, then the school weight, such as
+/// `1,1` or `2,0.5`.
+impl FromStr for WelfareWeights {
+    type Err = WelfareError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parse = |w: &str| w.trim().parse::<f64>().ok();
+        let weights = match s.split_once(',') {
+            Some((a, s)) => parse(a)
+                .zip(parse(s))
+                .map(|(applicant, school)| Self { applicant, school }),
+            None => None,
+        };
+        weights
+            .filter(Self::is_valid)
+            .ok_or_else(|| WelfareError::ParseWeights(s.to_string()))
+    }
+}
+
 /// Why a welfare objective could not be set up.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum WelfareError {
     #[error("welfare weights must be finite and non-negative")]
     Weights,
+
+    #[error("expected welfare weights `a,s` (two finite, non-negative numbers), got `{0}`")]
+    ParseWeights(String),
 
     #[error("utilities score {utilities} teachers but the instance has {instance}")]
     Teachers { utilities: usize, instance: usize },
@@ -93,4 +126,35 @@ pub struct WelfareMax {
     pub matching: Matching,
     /// Weighted, normalised welfare of `matching` (see [`WelfareObjective`]).
     pub welfare: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weights_read_applicant_then_school() {
+        assert_eq!(
+            "2, 0.5".parse::<WelfareWeights>(),
+            Ok(WelfareWeights {
+                applicant: 2.0,
+                school: 0.5,
+            })
+        );
+        assert_eq!(
+            "1,1".parse::<WelfareWeights>(),
+            Ok(WelfareWeights::default())
+        );
+    }
+
+    #[test]
+    fn one_weight_a_negative_weight_or_a_word_is_an_error() {
+        for bad in ["1", "1,-1", "one,1", "1,inf", ""] {
+            assert_eq!(
+                bad.parse::<WelfareWeights>(),
+                Err(WelfareError::ParseWeights(bad.to_string())),
+                "{bad}"
+            );
+        }
+    }
 }

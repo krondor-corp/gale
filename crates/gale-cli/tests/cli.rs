@@ -39,7 +39,7 @@ fn alice_asks_for_help_and_sees_every_command() {
     let help = stdout(&out);
     for needle in [
         "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "history",
-        "match", "runs", "explain", "diff", "watch", "--plain",
+        "match", "runs", "explain", "diff", "watch", "sim", "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -613,6 +613,64 @@ fn alice_seeds_a_world_twice_gets_the_same_bytes_and_ingests_it_under_schema_doe
 }
 
 #[test]
+fn alice_writes_the_nobody_licensed_scenario_and_the_match_leaves_its_seat_open() {
+    let home = tempfile::tempdir().unwrap();
+
+    // `--list` names every planted scenario.
+    let list = parse_json(&gale(
+        home.path(),
+        &["seed", "scenario", "--list", "--plain"],
+    ));
+    let names: Vec<&str> = list["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 7);
+    assert!(names.contains(&"nobody-licensed"));
+
+    // Writing one gives its rows, expect.json and truth.json.
+    let dir = home.path().join("nobody-licensed");
+    let out = dir.to_str().unwrap();
+    let written = parse_json(&gale(
+        home.path(),
+        &[
+            "seed",
+            "scenario",
+            "nobody-licensed",
+            "--out",
+            out,
+            "--plain",
+        ],
+    ));
+    assert_eq!(written["scenario"]["name"], "nobody-licensed");
+    let expect: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("expect.json")).unwrap()).unwrap();
+    let truth: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
+    assert_eq!(truth["scenario"], "nobody-licensed");
+    let as_of = expect["as_of"].as_str().unwrap();
+
+    // Ingested and matched at its as-of, the vacancy stays open: no_eligible.
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+    let rows = dir.join("ingest.jsonl");
+    let rows = rows.to_str().unwrap();
+    let ingest = gale(
+        home.path(),
+        &["ingest", rows, "--schema", "doe", "--at", as_of, "--plain"],
+    );
+    assert_eq!(parse_json(&ingest)["changed"], true);
+    let run = parse_json(&gale(home.path(), &["match", "--as-of", as_of, "--plain"]));
+    let open = &run["run"]["summary"]["open_vacancies"];
+    assert_eq!(open, &expect["open"]);
+
+    // An unknown scenario is an error.
+    let nope = gale(home.path(), &["seed", "scenario", "nope", "--out", out]);
+    assert!(!nope.status.success());
+}
+
+#[test]
 fn an_unknown_command_fails() {
     let home = tempfile::tempdir().unwrap();
     let out = gale(home.path(), &["nope"]);
@@ -1056,4 +1114,204 @@ fn alice_loads_her_hiring_history_twice_and_checks_which_kinds_are_missing() {
     assert!(stderr(&out).contains("unknown teacher node `t-bob`"));
     let json = parse_json(&gale(home.path(), &["--plain", "history", "check"]));
     assert_eq!(json["total"], 4);
+}
+
+// --- Simulation: gale sim run / show / replay ---
+
+/// Seed a 60-applicant world into `h` as of June 1 and write two policies:
+/// the DOE default and an HTS incentive.
+fn seeded_sim_home(h: &Path) {
+    let world = h.join("world");
+    let out = gale(
+        h,
+        &[
+            "seed",
+            "world",
+            "--seed",
+            "42",
+            "--applicants",
+            "60",
+            "--out",
+            world.to_str().unwrap(),
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(gale(h, &["db", "init"]).status.success());
+    for file in ["schools.jsonl", "vacancies.jsonl", "applicants.jsonl"] {
+        let path = world.join(file);
+        let out = gale(
+            h,
+            &[
+                "ingest",
+                path.to_str().unwrap(),
+                "--schema",
+                "doe",
+                "--at",
+                "2026-06-01T09:00:00Z",
+            ],
+        );
+        assert!(out.status.success(), "{}", stderr(&out));
+    }
+    std::fs::write(h.join("default.toml"), "name = \"default\"\n").unwrap();
+    std::fs::write(
+        h.join("hts-incentive.toml"),
+        "name = \"hts-incentive\"\n[sim]\nhts_bonus = 1.5\n",
+    )
+    .unwrap();
+}
+
+/// `gale [--plain] sim run` under the HTS incentive against the default,
+/// 12 draws, seed 7, plus `extra`.
+fn sim_run(h: &Path, plain_json: bool, extra: &[&str]) -> Output {
+    let policy = h.join("hts-incentive.toml");
+    let baseline = h.join("default.toml");
+    let mut args = vec![
+        "sim",
+        "run",
+        "--policy",
+        policy.to_str().unwrap(),
+        "--baseline",
+        baseline.to_str().unwrap(),
+        "--draws",
+        "12",
+        "--seed",
+        "7",
+    ];
+    if plain_json {
+        args.insert(0, "--plain");
+    }
+    args.extend_from_slice(extra);
+    gale(h, &args)
+}
+
+#[test]
+fn alice_simulates_an_hts_incentive_saves_it_shows_it_and_replays_it_bit_for_bit() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    seeded_sim_home(h);
+
+    // The pretty form: all three matchings side by side, then the delta.
+    let out = sim_run(h, false, &["--jobs", "1"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = stdout(&out);
+    for needle in [
+        "run 1  policy=hts-incentive  baseline=default  draws=12  seed=7  as-of=",
+        "applicant-opt  school-opt  welfare-max",
+        "placed ",
+        "hard-to-staff fill ",
+        "other fill ",
+        "welfare (sum utility)  1.000",
+        "blocking pairs (mean)  0              0",
+        "applicants who differ  -",
+        "(vs applicant-opt)",
+        "baseline delta (placed, hts fill): ",
+        "(95% over draws: [",
+        "gale sim show 1 --replay",
+    ] {
+        assert!(text.contains(needle), "missing {needle:?}:\n{text}");
+    }
+
+    // `--plain` is the same run as JSON, and `sim show` gives it back whole.
+    let run = parse_json(&sim_run(h, true, &["--jobs", "8"]));
+    assert_eq!(run["run"], 2);
+    assert_eq!(run["policy"]["name"], "hts-incentive");
+    assert_eq!(run["baseline"]["policy"]["name"], "default");
+    assert_eq!(run["as_of_revision"], 3);
+    assert_eq!(run["teachers"], 60);
+    assert_eq!(run["key"]["seed"], 7);
+    assert_eq!(run["key"]["draws"], 12);
+    assert_eq!(run["key"]["welfare_max"], true);
+    let summary = &run["summary"];
+    for matching in ["applicant_opt", "school_opt"] {
+        assert_eq!(summary[matching]["blocking_pairs"]["hi"], 0.0);
+    }
+    assert!(summary["welfare_max"]["placed_pct"]["mean"].is_number());
+    assert!(run["baseline"]["delta"]["applicant_opt"]["hts_fill_pct"]["mean"].is_number());
+
+    let mut shown = plain(h, &["sim", "show", "2"]);
+    let mut fresh = run.clone();
+    fresh.as_object_mut().unwrap().remove("issues");
+    assert_eq!(shown, fresh);
+
+    // One job and eight give the same saved results.
+    let first = plain(h, &["sim", "show", "1"]);
+    assert_eq!(first["summary"], shown["summary"]);
+    assert_eq!(first["baseline"], shown["baseline"]);
+    assert_eq!(first["key"], shown["key"]);
+
+    // Replay reruns from the stored pin, policies, seed and draws.
+    let replayed = plain(h, &["sim", "show", "2", "--replay", "--jobs", "3"]);
+    assert_eq!(replayed["replay"]["results"], 63);
+    assert_eq!(replayed["replay"]["draws"], 0);
+    shown
+        .as_object_mut()
+        .unwrap()
+        .insert("replay".into(), replayed["replay"].clone());
+    assert_eq!(replayed, shown);
+    let text = stdout(&gale(h, &["sim", "show", "2", "--replay"]));
+    assert!(text.contains("replay identical: 63 results and 0 kept draws"));
+    assert!(text.starts_with("run 2  policy=hts-incentive"));
+}
+
+#[test]
+fn bob_simulates_with_heavier_school_welfare_kept_draws_a_pinned_revision_and_no_save() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    seeded_sim_home(h);
+
+    // Heavier school welfare and kept draws, pinned to revision 3.
+    let run = parse_json(&sim_run(
+        h,
+        true,
+        &[
+            "--welfare-weights",
+            "1,2",
+            "--keep-draws",
+            "--as-of",
+            "3",
+            "--save",
+        ],
+    ));
+    assert_eq!(run["run"], 1);
+    assert_eq!(run["key"]["welfare_weights"]["school"], 2.0);
+    assert_eq!(run["keep_draws"], true);
+    let replayed = plain(h, &["sim", "show", "1", "--replay"]);
+    // 12 draws × three matchings.
+    assert_eq!(replayed["replay"]["draws"], 36);
+    assert_eq!(replayed["key"]["welfare_weights"]["school"], 2.0);
+
+    // `--no-save` reports the run without storing it.
+    let unsaved = parse_json(&sim_run(h, true, &["--no-save"]));
+    assert!(unsaved["run"].is_null());
+    let out = sim_run(h, false, &["--no-save"]);
+    assert!(stdout(&out).starts_with("run (not saved)"));
+    let out = gale(h, &["sim", "show", "2"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("sim run 2 not found"));
+
+    // Bad weights and a baseline that scores pairs differently fail cleanly.
+    let out = sim_run(h, false, &["--welfare-weights", "1"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("welfare weights `a,s`"));
+    std::fs::write(
+        h.join("far.toml"),
+        "name = \"far\"\n[applicant]\ndistance_km = -1.0\n",
+    )
+    .unwrap();
+    let far = h.join("far.toml");
+    let out = gale(
+        h,
+        &[
+            "sim",
+            "run",
+            "--policy",
+            h.join("hts-incentive.toml").to_str().unwrap(),
+            "--baseline",
+            far.to_str().unwrap(),
+            "--draws",
+            "2",
+        ],
+    );
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("score pairs differently"));
 }
