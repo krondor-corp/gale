@@ -4,8 +4,7 @@
 #
 #   site/scripts/playground.sh <gale-binary> <out-file>
 #
-# Needs jq. The output is committed (site/src/pool.json), so the site needs
-# no build step to show it; rerun this (`make site-data`) when the engine,
+# Needs jq. The output (site/src/pool.json and headline.json) is committed; rerun this (`make site-data`) when the engine,
 # the policy or the seed data change.
 set -euo pipefail
 
@@ -21,3 +20,6 @@ for f in schools vacancies applicants; do
   "$gale" ingest "$work/world/$f.jsonl" --schema doe --at 2026-06-01T09:00:00Z >/dev/null
 done
 "$gale" --plain compare | jq -c . >"$out"
+# The home page's few numbers, so it need not carry the whole pool.
+jq -c '{teachers: (.applicants | length), seats, matched: .deferred_acceptance.quality, random: .random.quality}' \
+  "$out" >"$(dirname "$out")/headline.json"

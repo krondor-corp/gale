@@ -70,17 +70,17 @@ fmt-check: ## Check code formatting
 refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
 	uv run --no-project scripts/refresh-data.py
 
-# The site: static files in site/src; the playground's data is prepared by `make site-data`.
+# The site: sources in site/src, compiled into self-contained pages.
 SITE_DIST := site/dist
 SITE_PORT ?= 8000
 
 .PHONY: site
-site: ## Build the GitHub Pages site (static files) into site/dist
-	rm -rf $(SITE_DIST)
-	mkdir -p $(SITE_DIST)
-	cp -r site/src/* $(SITE_DIST)/
-	touch $(SITE_DIST)/.nojekyll
-	@echo "Built $(SITE_DIST). Serve it with 'make site-serve'."
+site: ## Compile the GitHub Pages site into site/dist: one self-contained HTML file per page (needs node)
+	node site/scripts/build.mjs site/src $(SITE_DIST)
+
+.PHONY: site-check
+site-check: site ## Click through the compiled site in headless Chrome, from disk; fails on any script error
+	node site/scripts/check-site.mjs $(SITE_DIST)
 
 .PHONY: site-data
 site-data: ## Re-export the site's prepared hiring pool into site/src/pool.json (needs jq)
@@ -93,9 +93,9 @@ site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
 	python3 -m http.server $(SITE_PORT) --directory $(SITE_DIST)
 
 .PHONY: pages
-pages: site ## Publish the built site into docs/ (served by GitHub Pages from main:/docs); commit the result
+pages: site-check ## Publish the checked site into docs/ (served by GitHub Pages from main:/docs); commit the result
 	rm -rf docs/playground docs/*.html docs/*.js docs/*.css docs/*.json
-	cp -r $(SITE_DIST)/* docs/
+	cp $(SITE_DIST)/*.html docs/
 	touch docs/.nojekyll
 
 .PHONY: clean

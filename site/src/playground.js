@@ -36,7 +36,13 @@ function s(tag, attrs = {}, ...children) {
 const mark = (text, kind) => h("span", { className: `mark ${kind}`, textContent: text });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-const [pool, city] = await Promise.all(["pool.json", "nyc-boroughs.json"].map(async (f) => (await fetch(f)).json()));
+// Prepared data: embedded in the page by site/scripts/build.mjs, or fetched
+// when the sources are served as they are.
+async function data(name) {
+  const embedded = document.getElementById(`data-${name}`);
+  return embedded ? JSON.parse(embedded.textContent) : (await fetch(`${name}.json`)).json();
+}
+const [pool, city] = [await data("pool"), await data("nyc-boroughs")];
 const byId = new Map([...pool.applicants, ...pool.vacancies].map((p) => [p.id, p]));
 const isApplicant = (p) => !("seats" in p);
 

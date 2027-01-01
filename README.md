@@ -76,23 +76,27 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
 | `make site-data` | Re-export the site's prepared hiring pool into `site/src/pool.json` (needs `jq`) |
-| `make site` / `make site-serve` | Copy the site into `site/dist` / serve it |
+| `make site` / `make site-check` / `make site-serve` | Compile the site into `site/dist` / click through it in headless Chrome / serve it |
 | `make clean` | `cargo clean` and remove `site/dist` |
 
 ## Site
 
-The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, three pages and no build step.
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, three pages.
 
-- **Home** (`index.html`): what gale is for, with headline numbers read from the prepared pool.
+- **Home** (`index.html`): what gale is for, with headline numbers from the prepared pool.
 - **How** (`how.html`): four teachers and three schools, stepped through one round at a time. `crates/gale-engine/tests/site_walkthrough.rs` checks the example against the engine.
 - **Try it** (`playground.html`): one mock pool of 150 teachers on a map of the city, matched and at random, replayed round by round.
 
-The pool is prepared by the real CLI: `site/scripts/playground.sh` seeds a world, ingests it, and saves `gale --plain compare` as `site/src/pool.json`, which is committed. The borough outlines in `site/src/nyc-boroughs.json` come from NYC Open Data through `scripts/borough_outlines.py` (see [`data/SOURCES.md`](data/SOURCES.md)).
+`make site` compiles each page into one self-contained HTML file, with its stylesheet, script and data inlined (`site/scripts/build.mjs`, Node, no dependencies). A page can then never load a stale cached script, and it opens straight from disk. `make site-check` opens the compiled pages in headless Chrome, clicks through them (replay, selecting a teacher and a school, both outcomes) and fails on any script error.
+
+The pool is prepared by the real CLI: `site/scripts/playground.sh` seeds a world, ingests it, and saves `gale --plain compare` as `site/src/pool.json` (and the home page's few numbers as `headline.json`), both committed. The borough outlines in `site/src/nyc-boroughs.json` come from NYC Open Data through `scripts/borough_outlines.py` (see [`data/SOURCES.md`](data/SOURCES.md)).
 
 ```bash
 make site-data     # re-export the prepared pool (needs jq)
-make site          # copy the site into site/dist
+make site          # compile the pages into site/dist (needs node)
+make site-check    # click through them in headless Chrome
 make site-serve    # serve site/dist at http://localhost:8000 (SITE_PORT=… to change)
+make pages         # check, then publish into docs/
 ```
 
 `site/pages.yml.example` is the GitHub Actions workflow that builds the site with `make site` and deploys it with `actions/deploy-pages` on pushes to `main`; it goes in `.github/workflows/pages.yml`.

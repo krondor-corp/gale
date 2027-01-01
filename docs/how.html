@@ -6,7 +6,168 @@
   <title>How it works · gale</title>
   <meta name="description" content="gale matches teachers and schools using what both sides want, so placements last. Modeled on NYC public school hiring.">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-  <link rel="stylesheet" href="style.css">
+  <style>
+/* gale site: plain, dense, ink on paper. */
+:root {
+  --paper: #fbfaf7;
+  --card: #ffffff;
+  --ink: #1a1a1a;
+  --muted: #5f5d58;
+  --rule: #dcd9d1;
+  --faint: #efede7;
+  --s1: #257de0;
+  --s2: #f47230;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Inter", "InterVariable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11", "ss01", "tnum";
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+a:hover { text-decoration-color: var(--ink); }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+pre { background: var(--faint); border: 1px solid var(--rule); padding: 0.75rem 1rem; overflow-x: auto; line-height: 1.45; }
+code { background: var(--faint); padding: 0 0.2em; }
+pre code { background: none; padding: 0; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.5rem 0 0.75rem; letter-spacing: -0.02em; font-weight: 700; }
+h2 { font-size: 1.2rem; margin: 2rem 0 0.5rem; letter-spacing: -0.01em; font-weight: 650; }
+h3 { font-size: 1rem; margin: 1.25rem 0 0.4rem; font-weight: 600; }
+p, ul, ol { margin: 0 0 0.75rem; }
+.lede { font-size: 1.1rem; color: var(--ink); max-width: 46rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.87rem; }
+
+header.site {
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  position: sticky; top: 0; z-index: 5;
+}
+header.site .bar { display: flex; align-items: center; gap: 1.25rem; max-width: 64rem; margin: 0 auto; padding: 0.6rem 1.25rem; flex-wrap: wrap; }
+header.site .brand { font-weight: 750; letter-spacing: -0.02em; text-decoration: none; font-size: 1.1rem; }
+header.site nav { display: flex; gap: 1rem; flex-wrap: wrap; flex: 1; }
+header.site nav a { text-decoration: none; color: var(--muted); }
+header.site nav a:hover, header.site nav a[aria-current="page"] { color: var(--ink); }
+header.site nav a[aria-current="page"] { font-weight: 600; }
+
+button, select, input { font: inherit; color: inherit; }
+button {
+  background: var(--card); border: 1px solid var(--rule); padding: 0.25rem 0.7rem; cursor: pointer; border-radius: 3px;
+}
+button:hover { border-color: var(--ink); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:disabled { opacity: 0.45; cursor: default; }
+header.site .github { display: flex; color: var(--muted); }
+header.site .github:hover { color: var(--ink); }
+
+main { max-width: 64rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
+footer.site { border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.87rem; }
+footer.site div { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; }
+
+.tag {
+  display: inline-block; border: 1px solid var(--ink); font-size: 0.75rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0.4rem; vertical-align: middle;
+}
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem 1.5rem; }
+.card { background: var(--card); border: 1px solid var(--rule); padding: 0.9rem 1rem; }
+figure { margin: 1rem 0; }
+figure.paper img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--rule); }
+figcaption { color: var(--muted); font-size: 0.87rem; margin-top: 0.35rem; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.87rem; }
+th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { text-decoration: underline; }
+th[aria-sort="ascending"]::after { content: " ↑"; }
+th[aria-sort="descending"]::after { content: " ↓"; }
+.table-wrap { overflow-x: auto; max-height: 32rem; overflow-y: auto; border: 1px solid var(--rule); background: var(--card); }
+.table-wrap thead th { position: sticky; top: 0; background: var(--card); box-shadow: 0 1px 0 var(--rule); }
+
+/* Controls */
+.controls { position: sticky; top: 3.6rem; border: 1px solid var(--rule); background: var(--card); padding: 0.8rem 0.9rem; }
+.controls label { display: block; font-size: 0.87rem; margin: 0.55rem 0 0.1rem; }
+.controls label output { float: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.controls input[type="range"] { width: 100%; accent-color: var(--ink); }
+.controls input[type="number"] { width: 100%; border: 1px solid var(--rule); background: var(--paper); padding: 0.2rem 0.4rem; }
+.controls fieldset { border: 0; padding: 0; margin: 0.6rem 0 0; }
+.controls legend { font-size: 0.87rem; padding: 0; margin-bottom: 0.2rem; }
+.seg { display: flex; }
+.seg button { flex: 1; border-radius: 0; white-space: nowrap; }
+.seg button + button { border-left: 0; }
+.check { display: flex !important; gap: 0.4rem; align-items: center; }
+.filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; align-items: center; }
+.filters input, .filters select { border: 1px solid var(--rule); background: var(--card); padding: 0.2rem 0.4rem; }
+.status-line { font-size: 0.87rem; color: var(--muted); min-height: 1.3em; }
+.kind-moved, .kind-gained, .kind-lost { font-weight: 600; }
+
+/* Walkthrough */
+.walk { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 52rem) { .walk { grid-template-columns: 1fr; } }
+.walk svg { width: 100%; height: auto; display: block; background: var(--card); border: 1px solid var(--rule); }
+.walk svg text { fill: var(--ink); font-size: 13px; }
+.walk svg text.pref { fill: var(--muted); font-size: 11px; }
+.walk svg .node { fill: var(--card); stroke: var(--ink); }
+.walk-controls { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin: 0.5rem 0; }
+.walk-log { font-size: 0.93rem; }
+.walk-log .round { font-weight: 650; }
+.key { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; }
+.key i { display: inline-block; width: 1.4rem; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 0.3rem; }
+.key i.dash { border-top-style: dashed; }
+#assignments td, #diff-table td, .table-wrap td { white-space: nowrap; }
+.figures { max-width: 48rem; }
+
+/* Playground */
+.scoreboard { max-width: 52rem; }
+.scoreboard td.num { font-weight: 600; }
+.mark { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0 0.35rem; border: 1px solid var(--rule); border-radius: 2px; margin-right: 0.25rem; white-space: nowrap; }
+.mark.da { border-color: var(--s1); color: var(--s1); }
+.mark.rnd { border-color: var(--muted); color: var(--muted); }
+.mark.better { border-color: var(--s2); color: var(--s2); }
+tr.selected td { background: var(--faint); }
+.detail { max-height: 36rem; overflow-y: auto; }
+.detail td { white-space: normal; }
+#applicants td, #vacancies td { white-space: normal; }
+#applicants td.num, #vacancies td.num { white-space: nowrap; }
+#applicants td:first-child { white-space: nowrap; }
+
+/* Headline tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin: 1.25rem 0 0.4rem; }
+.tile { border: 1px solid var(--rule); background: var(--card); padding: 0.75rem 0.9rem; }
+.tile .v { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 0.95rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.tile .k { font-size: 0.9rem; color: var(--muted); }
+
+/* Map */
+.map { margin: 0 0 1rem; }
+.map svg { display: block; width: 100%; height: auto; background: var(--card); border: 1px solid var(--rule); }
+.map .boro { fill: var(--faint); stroke: var(--rule); stroke-width: 1; stroke-linejoin: round; }
+.map .boro-name { fill: var(--muted); font-size: 12px; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--faint); stroke-width: 4; stroke-linejoin: round; }
+.map .trip { stroke: var(--s1); stroke-width: 1.5; stroke-linecap: round; opacity: 0.5; }
+.map .trip.on { stroke-width: 3; opacity: 1; }
+.map .rather { stroke: var(--s2); stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
+.map .home { fill: var(--muted); stroke: var(--card); stroke-width: 1; cursor: pointer; }
+.map .home.unplaced { fill: var(--card); stroke: var(--muted); }
+.map .home.on { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
+.map .school { fill: var(--ink); stroke: var(--card); stroke-width: 2; cursor: pointer; }
+.map .school.on { stroke: var(--s1); }
+.map.dim .trip:not(.on) { opacity: 0.12; }
+.key b.sq { display: inline-block; width: 0.6rem; height: 0.6rem; background: var(--ink); margin-right: 0.3rem; vertical-align: -1px; }
+.key b.dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--muted); margin-right: 0.3rem; }
+.map .trip.new { stroke-width: 3; opacity: 1; }
+.map .home.out { fill: var(--card); stroke: var(--s2); stroke-width: 2; }
+.key b.dot.hollow { background: var(--card); border: 1px solid var(--muted); }
+#step { font-size: 0.95rem; color: var(--ink); min-height: 2.9em; }
+.try { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 52rem) { .try { grid-template-columns: 1fr; } }
+.grid2 .table-wrap { max-height: 24rem; }
+</style>
 </head>
 <body>
 <header class="site">
@@ -60,6 +221,161 @@
 </ul>
 </main>
 <footer class="site"><div>Mock data: synthetic teachers, real NYC schools. Results are illustrative, not findings.</div></footer>
-<script type="module" src="how.js"></script>
+<script type="module">
+// The 4×3 deferred-acceptance walkthrough. The rounds below are the ones
+// gale-engine produces on this instance; crates/gale-engine/tests/site_walkthrough.rs
+// checks the final matchings and round counts against the engine.
+
+const T = ["Alice", "Bob", "Carol", "Dave"];
+const S = ["P.S. 11", "P.S. 42", "P.S. 84"];
+const CAP = [2, 1, 1];
+const TPREF = [[1, 2, 0], [1, 0, 2], [2, 0, 1], [0, 2, 1]]; // teacher → schools, best first
+const SPREF = [[1, 2, 0, 3], [2, 1, 0, 3], [3, 0, 1, 2]]; // school → teachers, best first
+
+// One entry per round: proposals as [proposer, receiver], and rejections as
+// [teacher, school] whichever side proposes.
+const ROUNDS = {
+  applicants: [
+    {
+      props: [[0, 1], [1, 1], [2, 2], [3, 0]],
+      rejected: [[0, 1]],
+      note: "Every teacher proposes to their first choice. P.S. 42 gets Alice and Bob, prefers Bob, holds him and rejects Alice. P.S. 84 holds Carol; P.S. 11 holds Dave.",
+    },
+    {
+      props: [[0, 2]],
+      rejected: [[2, 2]],
+      note: "Alice proposes to her second choice, P.S. 84. It prefers Alice to Carol, so it holds Alice and rejects Carol. Nothing was final.",
+    },
+    {
+      props: [[2, 0]],
+      rejected: [],
+      note: "Carol proposes to P.S. 11, which has a second seat and holds her next to Dave. Nobody is rejected, so the algorithm stops.",
+    },
+  ],
+  employers: [
+    {
+      props: [[0, 1], [0, 2], [1, 2], [2, 3]],
+      rejected: [[2, 1]],
+      note: "Each school offers its seats to its top teachers: P.S. 11 to Bob and Carol, P.S. 42 to Carol, P.S. 84 to Dave. Carol prefers P.S. 11, so she holds it and rejects P.S. 42.",
+    },
+    {
+      props: [[1, 1]],
+      rejected: [[1, 0]],
+      note: "P.S. 42 offers its seat to Bob, who prefers it to P.S. 11, so he holds P.S. 42 and rejects P.S. 11.",
+    },
+    {
+      props: [[0, 0]],
+      rejected: [],
+      note: "P.S. 11 has a free seat again and offers it to Alice, its next choice. She has nothing better and holds it. Every school is full or out of candidates, so the algorithm stops.",
+    },
+  ],
+};
+
+// Pair as [teacher, school] whoever proposed.
+const pair = (side, [from, to]) => (side === "applicants" ? [from, to] : [to, from]);
+
+function states(side) {
+  const held = new Set();
+  const out = [{ held: new Set(), props: [], rejected: [], note: "Nobody has proposed yet. Press Next.", round: 0 }];
+  ROUNDS[side].forEach((r, i) => {
+    const props = r.props.map((p) => pair(side, p));
+    for (const [t, s] of props) held.add(`${t},${s}`);
+    for (const [t, s] of r.rejected) held.delete(`${t},${s}`);
+    out.push({ held: new Set(held), props, rejected: r.rejected, note: r.note, round: i + 1 });
+  });
+  return out;
+}
+
+const svg = document.getElementById("walk-svg");
+const log = document.getElementById("walk-log");
+const stepLabel = document.getElementById("walk-step");
+const NS = "http://www.w3.org/2000/svg";
+const TX = 130, SX = 350, TY = (i) => 50 + i * 72, SY = (i) => 70 + i * 95;
+
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  svg.appendChild(e);
+  return e;
+}
+
+let side = "applicants";
+let seq = states(side);
+let step = 0;
+let playing = 0;
+
+function draw() {
+  const st = seq[step];
+  [...svg.querySelectorAll(":not(title)")].forEach((n) => n.remove());
+  const line = (t, s, attrs) => el("line", { x1: TX + 8, y1: TY(t), x2: SX - 8, y2: SY(s), "stroke-width": 2, ...attrs });
+  for (const [t, s] of st.props) if (!st.held.has(`${t},${s}`)) line(t, s, { stroke: "var(--muted)", "stroke-dasharray": "5 4" });
+  for (const [t, s] of st.rejected) line(t, s, { stroke: "var(--s2)", "stroke-dasharray": "3 4" });
+  for (const key of st.held) {
+    const [t, s] = key.split(",").map(Number);
+    line(t, s, { stroke: "var(--s1)", "stroke-width": 3 });
+  }
+  T.forEach((name, i) => {
+    el("circle", { class: "node", cx: TX, cy: TY(i), r: 7, "stroke-width": 1.5 });
+    el("text", { x: TX - 14, y: TY(i) - 2, "text-anchor": "end", "font-weight": 600 }, name);
+    el("text", { class: "pref", x: TX - 14, y: TY(i) + 13, "text-anchor": "end" }, TPREF[i].map((s) => S[s].replace("P.S. ", "")).join(" › "));
+  });
+  S.forEach((name, i) => {
+    const n = [...st.held].filter((k) => k.endsWith(`,${i}`)).length;
+    el("rect", { class: "node", x: SX - 7, y: SY(i) - 7, width: 14, height: 14, "stroke-width": 1.5 });
+    el("text", { x: SX + 16, y: SY(i) - 2, "font-weight": 600 }, `${name}  ${n}/${CAP[i]}`);
+    el("text", { class: "pref", x: SX + 16, y: SY(i) + 13 }, SPREF[i].map((t) => T[t]).join(" › "));
+  });
+  el("text", { class: "pref", x: TX, y: 22, "text-anchor": "middle" }, "teachers");
+  el("text", { class: "pref", x: SX, y: 22, "text-anchor": "middle" }, "schools (seats)");
+
+  const done = step === seq.length - 1;
+  let html = `<p class="round">${st.round ? `Round ${st.round}` : "Start"}<\/p><p>${st.note}<\/p>`;
+  if (done) {
+    const by = T.map((name, t) => {
+      const key = [...st.held].find((k) => k.startsWith(`${t},`));
+      return `<li>${name} → ${key ? S[+key.split(",")[1]] : "unplaced"}<\/li>`;
+    });
+    html += `<p><strong>Stable matching<\/strong> (${side === "applicants" ? "teacher-optimal" : "school-optimal"}):<\/p><ul>${by.join("")}<\/ul>`;
+  }
+  log.innerHTML = html;
+  stepLabel.textContent = `step ${step} of ${seq.length - 1}`;
+  document.getElementById("walk-prev").disabled = step === 0;
+  document.getElementById("walk-reset").disabled = step === 0;
+  document.getElementById("walk-next").disabled = done;
+}
+
+function stop() {
+  clearInterval(playing);
+  playing = 0;
+  document.getElementById("walk-play").textContent = "Play";
+}
+
+document.getElementById("walk-next").onclick = () => { stop(); step = Math.min(step + 1, seq.length - 1); draw(); };
+document.getElementById("walk-prev").onclick = () => { stop(); step = Math.max(step - 1, 0); draw(); };
+document.getElementById("walk-reset").onclick = () => { stop(); step = 0; draw(); };
+document.getElementById("walk-play").onclick = () => {
+  if (playing) return stop();
+  if (step === seq.length - 1) step = 0;
+  draw();
+  document.getElementById("walk-play").textContent = "Pause";
+  playing = setInterval(() => {
+    if (step >= seq.length - 1) return stop();
+    step++;
+    draw();
+  }, 1600);
+};
+for (const b of document.querySelectorAll("[data-proposer]")) {
+  b.onclick = () => {
+    stop();
+    side = b.dataset.proposer;
+    for (const o of document.querySelectorAll("[data-proposer]")) o.setAttribute("aria-pressed", String(o === b));
+    seq = states(side);
+    step = 0;
+    draw();
+  };
+}
+draw();
+</script>
 </body>
 </html>

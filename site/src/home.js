@@ -1,7 +1,13 @@
 // The home page's headline numbers, read from a prepared comparison so they
 // are never out of step with the "Try it" page.
-const c = await (await fetch("pool.json")).json();
-const [m, r] = [c.deferred_acceptance.quality, c.random.quality];
+// Prepared data: embedded in the page by site/scripts/build.mjs, or fetched
+// when the sources are served as they are.
+async function data(name) {
+  const embedded = document.getElementById(`data-${name}`);
+  return embedded ? JSON.parse(embedded.textContent) : (await fetch(`${name}.json`)).json();
+}
+const c = await data("headline");
+const [m, r] = [c.matched, c.random];
 const miles = (km) => (km * 0.621371).toFixed(1);
 const tiles = [
   [m.first_choice, r.first_choice, "teachers placed at their first choice"],
@@ -24,4 +30,4 @@ document.getElementById("headline").replaceChildren(
     return tile;
   }));
 document.getElementById("headline-note").textContent =
-  `A mock pool of ${c.applicants.length} teachers and ${c.seats} seats in real NYC schools. Matched placed ${m.matched} teachers; filling seats at random from qualified teachers placed ${r.matched}.`;
+  `A mock pool of ${c.teachers} teachers and ${c.seats} seats in real NYC schools. Matched placed ${m.matched} teachers; filling seats at random from qualified teachers placed ${r.matched}.`;

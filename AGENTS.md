@@ -14,7 +14,8 @@ make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
 make refresh-data             # Re-fetch and rebuild vendored CSVs in data/
-make site                     # Build the GitHub Pages site (static files) into site/dist
+make site                     # Compile the GitHub Pages site into site/dist (one self-contained HTML file per page)
+make site-check               # Click through the compiled site in headless Chrome; fails on any script error
 make site-data                # Re-export the site's prepared hiring pool (site/src/pool.json)
 make site-serve               # Serve site/dist at http://localhost:8000
 make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
@@ -38,7 +39,7 @@ crates/
 data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md), seed distributions
 scripts/           # Utility scripts, run with uv (`uv run scripts/…`): `refresh-data.py` + `nysed_staff.py` (refresh needs `mdb-export` from mdbtools), `borough_outlines.py` (the site's map)
 docs/              # Contributor/agent documentation, and the built GitHub Pages site (`make pages`)
-site/              # GitHub Pages site: static files in src/ (prepared pool in src/pool.json), built into dist/ by `make site`
+site/              # GitHub Pages site: sources in src/ (prepared pool in src/pool.json), compiled into dist/ by `make site`
 ```
 
 How a match is made, in three steps:
@@ -51,7 +52,7 @@ The comparison (`gale_match::compare`): the same pinned market filled by deferre
 
 Mock data (`gale-seed`): schools sampled from the skeleton (with coordinates, enrolment and Economic Need Index), vacancies weighted toward SWD, bilingual and STEM, applicants drawn from `data/seed/dist.toml`, and template statements. One ChaCha8 stream per purpose seeded from `(seed, name)`, sequential ids, sorted output and dates from `--asof` make the output byte-identical per seed; a committed hash test guards it. It also writes `truth.json`, the planted utility coefficients, whose feature names are defined in `gale_seed::features`; the DOE default policy's weights are those coefficients. `gale_seed::scenarios` holds the planted scenarios, one file each in `crates/gale-seed/src/scenarios/`: 5–22 hand-written ingest rows, an `expect.json` (as-of, who is matched where, who is not, ineligible pairs with a `gale_doe::Reason` kind, open vacancies with their `OpenReason`, stability) and a `truth.json` of the planted ranked lists (`teacher_prefs`, `school_prefs`); `gale-match`'s `tests/scenarios.rs` is the golden test that matches each from either side and checks all three.
 
-The site (`site/src`): three static pages. Home (`index.html`, `home.js`) shows headline numbers; How (`how.html`, `how.js`) steps through a four-teacher example that `gale-engine/tests/site_walkthrough.rs` checks; Try it (`playground.html`, `playground.js`) draws one prepared pool on a map of NYC and replays how each outcome formed. The pool is `site/src/pool.json`, written by `site/scripts/playground.sh` (seed 150 applicants → ingest → `gale --plain compare`) and committed; the pages compute nothing themselves. Borough outlines (`site/src/nyc-boroughs.json`) come from `scripts/borough_outlines.py`. Copy on the site is for non-technical readers: results first, no implementation detail. Run `make site-data` after changing the engine, the policy or the seed data.
+The site (`site/src`): three static pages. Home (`index.html`, `home.js`) shows headline numbers; How (`how.html`, `how.js`) steps through a four-teacher example that `gale-engine/tests/site_walkthrough.rs` checks; Try it (`playground.html`, `playground.js`) draws one prepared pool on a map of NYC and replays how each outcome formed. The pool is `site/src/pool.json`, written by `site/scripts/playground.sh` (seed 150 applicants → ingest → `gale --plain compare`) and committed; the pages compute nothing themselves. Borough outlines (`site/src/nyc-boroughs.json`) come from `scripts/borough_outlines.py`. `make site` (`site/scripts/build.mjs`) inlines each page's stylesheet, script and `data("name")` JSON into one HTML file, so a page never loads a stale cached script; `make site-check` (`site/scripts/check-site.mjs`) clicks through the compiled pages in headless Chrome, and `make pages` runs it before publishing into `docs/`. Copy on the site is for non-technical readers: results first, no implementation detail. Run `make site-data` after changing the engine, the policy or the seed data.
 
 Removed on 2027-01-01 to keep the codebase small, and recoverable from git history (the commit before "Simplify gale"): the semantic layer (`gale-semantic`: embeddings, `gale embed`, `gale similar`, the Jaccard and cosine score terms), the simulation layer (`gale-sim`: Monte Carlo, welfare-max, sweeps, the conditional logit estimator, the survival baseline, `gale sim`), hiring-history events (`gale history`, `hist_event`) the hiring-calendar feed (`gale seed feed`), and the site's WebAssembly simulator and results pages with their separate generator (`gale-wasm`, `docs/sim`), which the playground replaces.
 
