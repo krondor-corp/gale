@@ -4,7 +4,8 @@
 //! Each draw is pure: it scores every pair with its own taste noise (see
 //! [`crate::noise`]), builds the instance, runs deferred acceptance with each
 //! side proposing, checks both matchings for blocking pairs (any is a bug and
-//! fails the run), measures, and drops the instance. Draws run in parallel
+//! fails the run), solves for welfare-max (its blocking pairs are counted as
+//! data), measures all three, and drops the instance. Draws run in parallel
 //! on `jobs` threads, and results are reduced in draw-index order, so any
 //! `jobs` gives byte-identical results.
 
@@ -30,7 +31,7 @@ pub struct MonteCarlo {
     pub draws: u32,
     /// Worker threads; 0 means one per CPU. Does not change results.
     pub jobs: usize,
-    /// Keep each draw's two matchings in the result (memory grows with
+    /// Keep each draw's three matchings in the result (memory grows with
     /// `draws × teachers`).
     pub keep_draws: bool,
 }
@@ -51,6 +52,7 @@ pub struct DrawMatchings {
     pub draw: u32,
     pub applicant_opt: Vec<Option<EmployerId>>,
     pub school_opt: Vec<Option<EmployerId>>,
+    pub welfare_max: Vec<Option<EmployerId>>,
 }
 
 /// A baseline and a what-if over the same draws, and the per-draw
@@ -162,6 +164,7 @@ impl MonteCarlo {
                     draw: d,
                     applicant_opt: solved.applicant_opt.applicant_assignments().to_vec(),
                     school_opt: solved.school_opt.applicant_assignments().to_vec(),
+                    welfare_max: solved.welfare_max.applicant_assignments().to_vec(),
                 }),
             })
         })
@@ -272,6 +275,7 @@ mod tests {
         assert_eq!(a.placed_pct.mean, 100.0);
         assert_eq!(a.blocking_pairs.mean, 0.0);
         assert_eq!(run.summary.school_opt.blocking_pairs.hi, 0.0);
+        assert_eq!(run.summary.welfare_max.placed_pct.mean, 100.0);
         assert!(run.draws.is_none());
     }
 

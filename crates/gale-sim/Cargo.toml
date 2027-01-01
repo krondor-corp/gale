@@ -24,8 +24,11 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-rand = { workspace = true }
 criterion = { workspace = true }
+# Hungarian-algorithm oracle for the welfare-max solver's tests.
+pathfinding = { workspace = true }
+proptest = { workspace = true }
+rand = { workspace = true }
 serde_json = { workspace = true }
 
 [[bench]]
