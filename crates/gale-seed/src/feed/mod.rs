@@ -19,27 +19,25 @@
 
 mod day;
 mod hiring;
+mod output;
 mod state;
 mod steps;
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use chrono::{DateTime, Days, NaiveDate, NaiveTime, Utc};
-use serde::{Deserialize, Serialize};
 
 use crate::calendar::Calendar;
 use crate::dist::Dist;
 use crate::error::SeedError;
-use crate::output::{sha256, write_files, Truth};
+use crate::output::{sha256, Truth};
 use crate::rng::Stream;
 use crate::world::{Poster, Streams as ApplicantStreams, World};
 use crate::{CALENDAR_TOML, DIST_TOML};
 use day::{Day, EventIds};
+use output::digest;
+pub use output::{graph_file, history_file, FeedManifest, RenderedFeed, FEED_MANIFEST_FILE};
 use state::State;
-
-/// Name of the feed's manifest, written next to the day files.
-pub const FEED_MANIFEST_FILE: &str = "feed.json";
 
 /// The time of day every row and event of a day is stamped with (UTC).
 pub const FEED_TIME: NaiveTime = match NaiveTime::from_hms_opt(9, 0, 0) {
@@ -80,62 +78,6 @@ pub trait Matcher {
 /// The day's timestamp: `date` at [`FEED_TIME`] UTC.
 pub fn stamp(date: NaiveDate) -> DateTime<Utc> {
     date.and_time(FEED_TIME).and_utc()
-}
-
-/// The name of `date`'s ingest file.
-pub fn graph_file(date: NaiveDate) -> String {
-    format!("{date}.jsonl")
-}
-
-/// The name of `date`'s history file.
-pub fn history_file(date: NaiveDate) -> String {
-    format!("{date}.history.jsonl")
-}
-
-/// `feed.json`: how the feed was made and what it holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FeedManifest {
-    pub generator: String,
-    pub version: String,
-    pub seed: u64,
-    pub world_seed: u64,
-    pub from: NaiveDate,
-    pub to: NaiveDate,
-    pub source: String,
-    pub days: usize,
-    /// Days whose ingest file has rows (each replays as one revision).
-    pub graph_days: usize,
-    /// Days whose history file has events (each replays as one revision).
-    pub history_days: usize,
-    pub hiring_days: usize,
-    pub applicants: usize,
-    pub vacancies: usize,
-    /// Events per kind.
-    pub events: BTreeMap<String, usize>,
-    /// SHA-256 of the vendored files the feed read.
-    pub data: BTreeMap<String, String>,
-    /// SHA-256 over every day file (name, NUL, bytes, NUL), in name order.
-    pub files_sha256: String,
-}
-
-/// A rendered feed: every day file by name, plus the manifest.
-#[derive(Debug, Clone)]
-pub struct RenderedFeed {
-    pub files: BTreeMap<String, String>,
-    pub manifest: FeedManifest,
-}
-
-impl RenderedFeed {
-    /// Write every file and `feed.json` into `dir`, creating it if needed.
-    pub fn write_to(&self, dir: &Path) -> Result<(), SeedError> {
-        let manifest = crate::output::pretty(&self.manifest)?;
-        let files = self
-            .files
-            .iter()
-            .map(|(n, b)| (n.as_str(), b.as_str()))
-            .chain([(FEED_MANIFEST_FILE, manifest.as_str())]);
-        write_files(dir, files)
-    }
 }
 
 /// The feed's random streams, one per purpose, all named `feed…`.
@@ -277,15 +219,4 @@ pub fn feed<M: Matcher>(
 
 fn matcher_error<E: std::error::Error + Send + Sync + 'static>(e: E) -> SeedError {
     SeedError::Matcher(Box::new(e))
-}
-
-fn digest(files: &BTreeMap<String, String>) -> String {
-    let mut all = Vec::new();
-    for (name, body) in files {
-        all.extend_from_slice(name.as_bytes());
-        all.push(0);
-        all.extend_from_slice(body.as_bytes());
-        all.push(0);
-    }
-    sha256(all)
 }
