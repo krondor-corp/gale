@@ -11,7 +11,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::metrics::SimError;
@@ -23,7 +23,7 @@ use crate::world::World;
 pub const MAX_POINTS: usize = 1_000;
 
 /// One value an axis takes: a number for a numeric knob, else text.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Level {
     Number(f64),

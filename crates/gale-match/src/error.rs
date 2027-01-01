@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use gale_engine::EngineError;
 use gale_semantic::SemanticError;
 use gale_sim::SimError;
-use gale_store::{Revision, SimRunId, StoreError};
+use gale_store::{Revision, SimMatching, SimRunId, SimRunKind, StoreError};
 use thiserror::Error;
 
 use crate::run::RunId;
@@ -46,6 +46,13 @@ pub enum MatchError {
     #[error("sim run {0} not found")]
     SimRunNotFound(SimRunId),
 
+    #[error("sim run {run} is a {kind}, not a {expected}")]
+    SimRunKind {
+        run: SimRunId,
+        kind: SimRunKind,
+        expected: SimRunKind,
+    },
+
     #[error(
         "policy `{policy}` and baseline `{baseline}` score pairs differently; \
          they may differ only in `[sim] hts_bonus` and `[school] excessed_priority`"
@@ -65,6 +72,18 @@ pub enum MatchError {
     ReplayMismatch {
         run: SimRunId,
         differences: Vec<String>,
+    },
+
+    #[error("sim runs {a} and {b} are of different worlds, so cannot be compared")]
+    SimCompareWorlds { a: SimRunId, b: SimRunId },
+
+    #[error("sim runs {a} and {b} kept different draws, so cannot be compared draw by draw")]
+    SimCompareDraws { a: SimRunId, b: SimRunId },
+
+    #[error("sim run {run} kept no {matching} draws; rerun it with `--keep-draws`")]
+    SimNoKeptDraws {
+        run: SimRunId,
+        matching: SimMatching,
     },
 
     #[error(transparent)]

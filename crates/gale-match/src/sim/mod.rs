@@ -9,6 +9,11 @@
 //! (`sim_result`), and with `keep_draws` the policy's matchings in every
 //! draw (`sim_draw`).
 //!
+//! A sweep ([`run_sweep`]) runs a grid of knob overrides over one world,
+//! every point on the same draws, and is stored as one run of kind `sweep`.
+//! [`compare_sims`] compares two saved runs' kept draws applicant by
+//! applicant and vacancy by vacancy, with the engine's `diff`.
+//!
 //! A replay re-reads the stored pin and policies, checks that the world
 //! still hashes the same, reruns, and compares every stored number bit for
 //! bit.
@@ -17,26 +22,32 @@
 //! weights and taste noise, so the same world); they may differ in the
 //! simulation knobs (`[sim] hts_bonus`, `[school] excessed_priority`).
 
+mod compare;
 mod policy;
 mod replay;
 mod report;
 mod store;
+mod sweep;
 mod world;
 
 use chrono::{DateTime, Utc};
 use gale_doe::{Market, MarketIssue};
 use gale_semantic::{Embedder, SemanticStore};
 use gale_sim::{ComparisonSummary, MonteCarlo, Run, WelfareWeights, World};
-use gale_store::SimRunId;
+use gale_store::{SimRun, SimRunId, SimRunKind};
 use serde::Serialize;
 
 use crate::error::MatchError;
 use crate::pin::{AsOf, Pin};
 use crate::signals::Signals;
 
+pub use compare::{
+    compare_sims, ApplicantDiff, ComparedRun, DiffTotals, SimComparison, VacancyDiff,
+};
 pub use policy::{SimKnobs, SimPolicyFile};
 pub use replay::{replay_sim, ReplayCheck};
 pub use report::{BaselineReport, PolicyRef, SimReport};
+pub use sweep::{run_sweep, SweepOutcome, SweepParam, SweepPoint, SweepReport, SweepRequest};
 pub use world::world_of;
 
 use store::{params_of, save, Stored};
@@ -75,7 +86,13 @@ pub fn run_sim(
     now: DateTime<Utc>,
 ) -> Result<SimOutcome, MatchError> {
     let pin = Pin::resolve(request.as_of, store.db())?;
-    let (world, market) = load_world(store, embedder, &pin, request)?;
+    let (world, market) = load_world(
+        store,
+        embedder,
+        &pin,
+        &request.policy,
+        request.baseline.as_ref(),
+    )?;
     let runner = runner_of(request);
     let simulated = simulate(&world, &runner, request)?;
     let mut report = report_of(&world, &pin, request, &simulated);
@@ -100,6 +117,23 @@ pub fn show_sim(store: &SemanticStore, id: SimRunId) -> Result<SimReport, MatchE
     Ok(Stored::load(store, id)?.report)
 }
 
+/// A saved run or sweep, as its report.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum SavedSim {
+    Run(Box<SimReport>),
+    Sweep(Box<SweepReport>),
+}
+
+/// A stored run or sweep's report, from its stored rows.
+pub fn show_saved(store: &SemanticStore, id: SimRunId) -> Result<SavedSim, MatchError> {
+    let run = SimRun::get(id, store.db())?.ok_or(MatchError::SimRunNotFound(id))?;
+    match run.kind {
+        SimRunKind::Sweep => Ok(SavedSim::Sweep(Box::new(sweep::load_sweep(store, run)?))),
+        _ => Ok(SavedSim::Run(Box::new(show_sim(store, id)?))),
+    }
+}
+
 /// The policy's run, and the baseline's on the same draws with the
 /// per-draw difference, if there was a baseline.
 pub(super) struct Simulated {
@@ -107,13 +141,14 @@ pub(super) struct Simulated {
     pub baseline: Option<(Run, ComparisonSummary)>,
 }
 
-/// The world at `pin` under the request's policy, checked against the
-/// baseline's, and the market it came from.
+/// The world at `pin` under `policy`, checked against `baseline`'s, and
+/// the market it came from.
 pub(super) fn load_world(
     store: &SemanticStore,
     embedder: &dyn Embedder,
     pin: &Pin,
-    request: &SimRequest,
+    policy: &SimPolicyFile,
+    baseline: Option<&SimPolicyFile>,
 ) -> Result<(World, Market), MatchError> {
     let snapshot = pin.snapshot(store.db())?;
     let market = Market::from_snapshot(&snapshot);
@@ -121,11 +156,11 @@ pub(super) fn load_world(
     let on = pin.hiring_date();
     let world_under =
         |p: &SimPolicyFile| world_of(&market, &signals, &p.matching, p.knobs.taste_noise, on);
-    let world = world_under(&request.policy);
-    if let Some(baseline) = &request.baseline {
+    let world = world_under(policy);
+    if let Some(baseline) = baseline {
         if world_under(baseline) != world {
             return Err(MatchError::SimWorldsDiffer {
-                policy: request.policy.name().to_string(),
+                policy: policy.name().to_string(),
                 baseline: baseline.name().to_string(),
             });
         }

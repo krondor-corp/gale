@@ -38,7 +38,9 @@ pub use run::{
 };
 pub use signals::Signals;
 pub use sim::{
-    replay_sim, run_sim, show_sim, BaselineReport, PolicyRef, ReplayCheck, SimOutcome,
-    SimPolicyFile, SimReport, SimRequest,
+    compare_sims, replay_sim, run_sim, run_sweep, show_saved, show_sim, ApplicantDiff,
+    BaselineReport, ComparedRun, DiffTotals, PolicyRef, ReplayCheck, SavedSim, SimComparison,
+    SimOutcome, SimPolicyFile, SimReport, SimRequest, SweepOutcome, SweepParam, SweepPoint,
+    SweepReport, SweepRequest, VacancyDiff,
 };
 pub use summary::{OpenReason, OpenVacancy, RunSummary, UnfilledSeats};

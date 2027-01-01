@@ -82,13 +82,13 @@ impl Params {
     }
 }
 
-const MATCHINGS: [SimMatching; 3] = [
+pub(crate) const MATCHINGS: [SimMatching; 3] = [
     SimMatching::ApplicantOpt,
     SimMatching::SchoolOpt,
     SimMatching::WelfareMax,
 ];
 
-const METRICS: [&str; 7] = [
+pub(crate) const METRICS: [&str; 7] = [
     "placed_pct",
     "hts_fill_pct",
     "other_fill_pct",
@@ -102,25 +102,27 @@ impl SimReport {
     /// The rows this report stores: the policy's, then the baseline's and
     /// the deltas, each by matching then metric.
     pub fn rows(&self) -> Vec<NewSimResult> {
-        let mut rows = rows_of("", &self.summary);
+        let mut rows = rows_of("", None, &self.summary);
         if let Some(b) = &self.baseline {
-            rows.extend(rows_of("baseline.", &b.summary));
-            rows.extend(rows_of("delta.", &b.delta));
+            rows.extend(rows_of("baseline.", None, &b.summary));
+            rows.extend(rows_of("delta.", None, &b.delta));
         }
         rows
     }
 }
 
-/// Rebuilds the summary under `prefix` from stored `rows`; `None` if it has
-/// no rows at all (no baseline), an error if it has some but not all.
+/// Rebuilds the summary under `prefix` in group `grp` (a sweep's point,
+/// `None` for a run) from stored `rows`; `None` if it has no rows at all
+/// (no baseline), an error if it has some but not all.
 pub(crate) fn summary_of(
     prefix: &str,
+    grp: Option<&str>,
     rows: &[SimResult],
 ) -> Result<Option<ComparisonSummary>, MatchError> {
     let find = |matching: SimMatching, metric: &str| {
         rows.iter().find(|r| {
             r.matching == matching
-                && r.grp.is_none()
+                && r.grp.as_deref() == grp
                 && r.metric.strip_prefix(prefix) == Some(metric)
         })
     };
@@ -173,7 +175,12 @@ pub(crate) fn summary_of(
     }
 }
 
-fn rows_of(prefix: &str, summary: &ComparisonSummary) -> Vec<NewSimResult> {
+/// `summary`'s rows, metric names under `prefix`, in group `grp`.
+pub(crate) fn rows_of(
+    prefix: &str,
+    grp: Option<&str>,
+    summary: &ComparisonSummary,
+) -> Vec<NewSimResult> {
     let by_matching = [
         Some(&summary.applicant_opt),
         Some(&summary.school_opt),
@@ -199,7 +206,7 @@ fn rows_of(prefix: &str, summary: &ComparisonSummary) -> Vec<NewSimResult> {
                 .map(move |(metric, e)| NewSimResult {
                     matching,
                     metric: format!("{prefix}{metric}"),
-                    grp: None,
+                    grp: grp.map(str::to_string),
                     mean: e.mean,
                     lo: Some(e.lo),
                     hi: Some(e.hi),
