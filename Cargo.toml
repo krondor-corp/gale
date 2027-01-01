@@ -7,6 +7,7 @@ members = [
     "crates/gale-semantic",
     "crates/gale-sim",
     "crates/gale-store",
+    "crates/gale-wasm",
 ]
 
 [workspace.package]
@@ -38,6 +39,9 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 sqlite-vec = "0.1.9"
 fastembed = { version = "8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"] }
 
+# WebAssembly (gale-wasm, wasm32 only)
+js-sys = "0.3"
+wasm-bindgen = "0.2"
 # Simulation (gale-sim): parallel Monte Carlo, linear algebra, seeded RNG
 rayon = "1.12"
 nalgebra = "0.35"

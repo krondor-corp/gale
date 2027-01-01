@@ -25,6 +25,7 @@ Each crate has one job. Dependencies point toward the engine: `gale-engine` depe
 | `gale-sim` | Policy what-ifs: `World` + `PolicyDelta` → engine `Instance`, matching metrics (later: Monte Carlo, welfare-max, churn) | IO: no files, no SQLite, no clock, no OS RNG (seeds are parameters); depending on any gale crate but `gale-engine` |
 | `gale-doe` | The NYC DOE teacher-hiring domain: applicants, schools, traits, how traits become preferences | Terminal output |
 | `gale-cli` | The `gale` binary: args, ops, presentation | Business logic that belongs in the crates above |
+| `gale-wasm` | The site's simulator: a synthetic NYC world matched by `gale-engine`, exported through `wasm-bindgen` | Dependencies that do not build for `wasm32-unknown-unknown` (`gale-store`, `gale-doe`); IO |
 
 Keep `gale-engine` pure so it is deterministic and trivially testable: it takes preferences in and returns a matching. Anything that reads the world (the store, the clock, randomness) happens outside it and is passed in.
 
