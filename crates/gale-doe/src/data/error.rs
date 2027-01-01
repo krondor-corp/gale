@@ -1,0 +1,25 @@
+//! Error types for parsing vendored DOE and NYSED CSV datasets.
+
+use thiserror::Error;
+
+/// Errors returned while parsing the vendored school or certificate CSVs.
+#[derive(Debug, Error)]
+pub enum DataError {
+    #[error("csv parse error: {0}")]
+    Csv(#[from] csv::Error),
+
+    #[error("missing required field `{field}` in row {row}")]
+    MissingField { row: usize, field: &'static str },
+
+    #[error("invalid district `{value}` in row {row}")]
+    InvalidDistrict { row: usize, value: u8 },
+
+    #[error("unknown borough code `{value}` in row {row}")]
+    InvalidBorough { row: usize, value: String },
+
+    #[error("unknown school band `{value}` in row {row}")]
+    InvalidBand { row: usize, value: String },
+
+    #[error("unknown certificate area `{value}` in row {row}")]
+    InvalidArea { row: usize, value: String },
+}
