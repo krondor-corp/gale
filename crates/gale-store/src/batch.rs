@@ -15,6 +15,7 @@ use crate::error::StoreError;
 use crate::ids::{AttrKey, ExternalId, NodeId, NodeKind, Relation, Revision};
 use crate::models::attr::Attr;
 use crate::models::edge::{Edge, TraitWriteOutcome};
+use crate::models::history::{HistEvent, HistWriteOutcome, NewHistEvent};
 use crate::models::node::{Node, NodeWriteOutcome};
 use crate::models::revision::{latest_in_conn, RevisionRecord};
 
@@ -75,7 +76,37 @@ impl<'a> WriteBatch<'a> {
         Node::by_external_id_in_tx(external_id, &self.tx)
     }
 
+    /// Look up a hiring-history event by external ID inside the open transaction.
+    pub fn hist_event_by_external_id(
+        &self,
+        external_id: &ExternalId,
+    ) -> Result<Option<HistEvent>, StoreError> {
+        HistEvent::by_external_id_in_tx(external_id, &self.tx)
+    }
+
     /* Setters */
+
+    /// Record an immutable hiring-history event, keyed by its external id.
+    ///
+    /// If the same fact is already stored under that id, does nothing and
+    /// returns [`HistWriteOutcome::Unchanged`]; a different fact under the same
+    /// id fails with [`StoreError::HistEventConflict`].
+    pub(crate) fn record_hist_event(
+        &mut self,
+        event: NewHistEvent,
+    ) -> Result<(HistEvent, HistWriteOutcome), StoreError> {
+        if let Some(existing) = HistEvent::by_external_id_in_tx(&event.external_id, &self.tx)? {
+            if existing.same_fact(&event) {
+                return Ok((existing, HistWriteOutcome::Unchanged));
+            }
+            return Err(StoreError::HistEventConflict(
+                event.external_id.as_str().to_string(),
+            ));
+        }
+        let rev = self.ensure_revision()?;
+        let inserted = HistEvent::insert_in_tx(&self.tx, event, rev)?;
+        Ok((inserted, HistWriteOutcome::Created))
+    }
 
     /// Create a node or verify/update an existing one keyed by `external_id`.
     ///

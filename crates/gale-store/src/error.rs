@@ -28,6 +28,12 @@ pub enum StoreError {
         incoming: String,
     },
 
+    #[error(
+        "event `{0}` already exists with different content; events are immutable, \
+         so send a correction as a new event with `payload.supersedes`"
+    )]
+    HistEventConflict(String),
+
     #[error("corrupt timestamp in database: `{raw}`")]
     CorruptTimestamp {
         raw: String,
