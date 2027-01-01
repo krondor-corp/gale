@@ -66,6 +66,10 @@ fmt: ## Format code
 fmt-check: ## Check code formatting
 	cargo fmt --all -- --check
 
+.PHONY: refresh-data
+refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
+	python3 scripts/refresh-data.py
+
 .PHONY: clean
 clean: ## Clean cargo build artifacts
 	cargo clean
