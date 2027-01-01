@@ -851,7 +851,7 @@ fn alice_walks_through_seed_ingest_embed_match_change_and_diff_on_fifty_applican
 
     // Watch in the background while the graph changes: the winner's
     // fingerprint clearance lapses on June 2.
-    let watcher = std::process::Command::new(env!("CARGO_BIN_EXE_gale"))
+    let mut watcher = std::process::Command::new(env!("CARGO_BIN_EXE_gale"))
         .args([
             "--plain",
             "watch",
@@ -864,7 +864,16 @@ fn alice_walks_through_seed_ingest_embed_match_change_and_diff_on_fifty_applican
         .stdout(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let mut lines =
+        std::io::BufRead::lines(std::io::BufReader::new(watcher.stdout.take().unwrap()));
+    let mut next_event = || -> serde_json::Value {
+        let line = lines.next().expect("watch prints an event").unwrap();
+        serde_json::from_str(&line).expect("one JSON object per line")
+    };
+    // Wait for the baseline before changing anything.
+    let baseline = next_event();
+    assert_eq!(baseline["event"], "baseline");
+    assert_eq!(baseline["run"]["run"]["pin"]["revision"], 3);
     let out = gale(
         h,
         &[
@@ -879,18 +888,12 @@ fn alice_walks_through_seed_ingest_embed_match_change_and_diff_on_fifty_applican
         ],
     );
     assert!(out.status.success(), "{}", stderr(&out));
-    let watched = watcher.wait_with_output().unwrap();
-    assert!(watched.status.success());
-    let events: Vec<serde_json::Value> = String::from_utf8(watched.stdout)
-        .unwrap()
-        .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .filter(|v: &serde_json::Value| v.get("event").is_some())
-        .collect();
-    assert_eq!(events[0]["event"], "baseline");
-    assert_eq!(events[1]["event"], "changed");
-    assert_eq!(events[1]["run"]["run"]["pin"]["revision"], 4);
-    assert_eq!(events[1]["run"]["run"]["stability"]["stable"], true);
+    let changed = next_event();
+    assert_eq!(changed["event"], "changed");
+    assert_eq!(changed["run"]["run"]["pin"]["revision"], 4);
+    assert_eq!(changed["run"]["run"]["stability"]["stable"], true);
+    assert!(!changed["diff"]["moves"].as_array().unwrap().is_empty());
+    assert!(watcher.wait().unwrap().success());
 
     // Re-run explicitly and diff against the first run: the winner lost
     // their seat because of their own trait.
