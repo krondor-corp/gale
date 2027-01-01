@@ -28,6 +28,8 @@ crates/
 ├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
 ├── gale-semantic/ # Semantic embeddings (`sqlite-vec`), embedders, semantic + graph similarity
+├── gale-sim/      # Pure policy what-ifs: World + PolicyDelta → engine Instance, metrics. No IO
+├── gale-sim/      # Pure policy what-ifs: World + PolicyDelta → engine Instance, metrics. No IO
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 └── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
 
@@ -36,7 +38,7 @@ scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`. `gale-sim` is the pure simulation layer (depends on `gale-engine` only; no IO, no clock, seeds always passed in): a `World` of teachers, schools, seats and features plus a `Policy` with typed `PolicyDelta` overrides (`hts_bonus = 1.5`, `excessed_priority = "first"`, `cert_rule.swd_7_12 = "allow-extension"`) becomes an engine `Instance` (utilities `u_ij`/`v_ji`, eligibility as a hard filter, outside options), and `Comparison::run` reports `Metrics` for teacher- and school-proposing matchings.
 
 ## CLI
 
