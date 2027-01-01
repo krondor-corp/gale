@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** scaffolding. The CLI has `gale version` and a `gale db path` stub; the store, the domain, the engine and the matching commands come next.
+> **Status:** `gale-engine` implements pure many-to-one deferred acceptance with stability checking and diffs. The CLI has `gale version` and a `gale db path` stub; the store, the domain, and the matching commands come next.
 
 ## Install
 
@@ -37,6 +37,7 @@ gale db path            # where the database lives: $GALE_HOME/gale.db
 | `make help` | List every target |
 | `make build` | `cargo build --workspace` |
 | `make test` | `cargo test --workspace` |
+| `make bench` | `cargo bench --workspace` |
 | `make check` | fmt-check + clippy `-D warnings` + `cargo check` (what CI runs) |
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |

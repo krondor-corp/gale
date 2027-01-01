@@ -9,6 +9,7 @@ Required tools: cargo (stable), make.
 ```bash
 make check                    # Quality gate: fmt-check + clippy -D warnings + cargo check (CI)
 make test                     # Run all tests
+make bench                    # Run Criterion benchmarks
 make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
@@ -31,7 +32,7 @@ crates/
 docs/              # Contributor/agent documentation
 ```
 
-`gale-engine`, `gale-store` and `gale-doe` are empty for now; later work adds the store, the domain, the engine and the commands.
+`gale-store` and `gale-doe` are empty for now; later work adds the store, the domain and the matching commands.
 
 ## CLI
 
