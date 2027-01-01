@@ -104,12 +104,20 @@ Sets (or closes) a scalar JSON attribute on a node, keyed by `(node, key)`.
 # 1. Initialize the SQLite store ($GALE_HOME/gale.db)
 gale db init
 
-# 2. Ingest a JSONL file as a single revision
+# 2. Ingest a JSONL file as a single revision (free-text node kinds and relations)
 gale ingest doe-feed.jsonl
 
+# Validate node kinds, relations, endpoint pairs, and attributes against the NYC DOE schema
+gale ingest doe-feed.jsonl --schema doe
+
 # Override default provenance or effective timestamp, and emit JSON output
-gale ingest doe-feed.jsonl --source doe-hr --at 2026-04-01T09:00:00Z --plain
+gale ingest doe-feed.jsonl --schema doe --source doe-hr --at 2026-04-01T09:00:00Z --plain
 
 # Read from stdin
 cat doe-feed.jsonl | gale ingest -
 ```
+
+When `--schema doe` is passed, every node kind, relation (including allowed
+source/destination node kinds), and scalar attribute is validated against the
+typed NYC DOE vocabulary defined in `gale-doe` (see [`docs/doe.md`](doe.md)).
+Any violation reports the 1-based line number and rolls back the entire batch.

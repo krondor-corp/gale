@@ -36,14 +36,14 @@ scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest. `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); the rest of the domain is to come.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
 
 ## CLI
 
 - `gale version` — version and build info
 - `gale db path` — where the database lives: `$GALE_HOME/gale.db`, `GALE_HOME` defaulting to `~/.gale`
 - `gale db init` — create `$GALE_HOME/gale.db`, enable WAL mode, and run append-only migrations
-- `gale ingest <file.jsonl>` — ingest nodes, edges, and attributes as one revision, idempotent on `external_id`
+- `gale ingest <file.jsonl> [--schema doe]` — ingest nodes, edges, and attributes as one revision, idempotent on `external_id`, optionally validated against the NYC DOE vocabulary
 - `gale trait set|unset|show <node> …` — set, close, or inspect edge traits and scalar attributes on a node
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
 - `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
@@ -52,6 +52,7 @@ docs/              # Contributor/agent documentation
 
 ## Documentation
 
+- `docs/doe.md` — NYC DOE teacher-hiring model, eligibility rules table, `--schema doe` vocabulary, sources and assumptions
 - `docs/ingest.md` — JSONL ingest record format and revision/idempotency semantics
 - `docs/patterns/` — Cross-cutting conventions, CLI boundaries, success criteria
   - `docs/patterns/cli.md` — the Op pattern: read before adding a command

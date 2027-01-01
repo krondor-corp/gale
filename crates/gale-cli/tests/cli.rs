@@ -543,3 +543,74 @@ fn an_unknown_command_fails() {
     let out = gale(home.path(), &["nope"]);
     assert!(!out.status.success());
 }
+
+#[test]
+fn alice_ingests_a_doe_feed_with_schema_doe_and_invalid_vocabulary_is_rejected() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+
+    // A valid NYC DOE feed passes `--schema doe`.
+    let valid_feed = home.path().join("valid-doe.jsonl");
+    std::fs::write(
+        &valid_feed,
+        r#"
+{"type": "node", "kind": "borough", "external_id": "boro-m", "label": "Manhattan"}
+{"type": "node", "kind": "school", "external_id": "01M015", "label": "P.S. 015 Roberto Clemente"}
+{"type": "node", "kind": "vacancy", "external_id": "vac-01m015-swd", "label": "SWD 1-6 ICT"}
+{"type": "node", "kind": "license_area", "external_id": "lic-swd-1-6", "label": "SWD 1-6"}
+{"type": "node", "kind": "certificate", "external_id": "cert-9014", "label": "Students with Disabilities (grades 1-6)"}
+{"type": "node", "kind": "applicant", "external_id": "alice", "label": "Alice Rivera"}
+{"type": "edge", "src": "01M015", "rel": "located_in", "dst": "boro-m"}
+{"type": "edge", "src": "01M015", "rel": "has_vacancy", "dst": "vac-01m015-swd"}
+{"type": "edge", "src": "vac-01m015-swd", "rel": "requires_license", "dst": "lic-swd-1-6"}
+{"type": "edge", "src": "alice", "rel": "holds_certificate", "dst": "cert-9014"}
+{"type": "edge", "src": "alice", "rel": "prefers", "dst": "boro-m", "weight": 0.9}
+{"type": "attr", "node": "alice", "key": "clearance", "value": "cleared"}
+{"type": "attr", "node": "vac-01m015-swd", "key": "setting", "value": "ict"}
+"#,
+    )
+    .unwrap();
+
+    let out = gale(
+        home.path(),
+        &[
+            "ingest",
+            valid_feed.to_str().unwrap(),
+            "--schema",
+            "doe",
+            "--plain",
+        ],
+    );
+    let json = parse_json(&out);
+    assert_eq!(json["schema"], "doe");
+    assert_eq!(json["revision"], 1);
+    assert_eq!(json["nodes_created"], 6);
+    assert_eq!(json["edges_created"], 5);
+    assert_eq!(json["attrs_created"], 2);
+
+    // An invalid relation or node kind under `--schema doe` fails with the line
+    // number and rolls back the batch atomically.
+    let bad_feed = home.path().join("bad-doe.jsonl");
+    std::fs::write(
+        &bad_feed,
+        r#"{"type": "node", "kind": "applicant", "external_id": "bob"}
+{"type": "edge", "src": "01M015", "rel": "holds_certificate", "dst": "cert-9014"}
+"#,
+    )
+    .unwrap();
+
+    let out = gale(
+        home.path(),
+        &["ingest", bad_feed.to_str().unwrap(), "--schema", "doe"],
+    );
+    assert!(!out.status.success());
+    let err_text = stderr(&out);
+    assert!(
+        err_text.contains("line 2") && err_text.contains("holds_certificate"),
+        "expected DOE schema error on line 2, got:\n{err_text}"
+    );
+
+    // Rollback verified: `bob` was not inserted.
+    let out = gale(home.path(), &["graph", "show", "bob"]);
+    assert!(!out.status.success());
+}

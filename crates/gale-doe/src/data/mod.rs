@@ -6,9 +6,11 @@
 //! rebuild the CSVs from NYC Open Data and NYSED.
 
 mod error;
+mod rules;
 mod schools;
 mod titles;
 
 pub use error::DataError;
+pub use rules::{license_rules, LicenseRule};
 pub use schools::{schools, Borough, School, SchoolBand};
 pub use titles::{titles, CertificateArea, CertificateTitle};

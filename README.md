@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. `gale-store` keeps the time-versioned SQLite trait graph; `gale-semantic` embeds free-text traits in `sqlite-vec` with semantic and graph-derived similarity lookups; `gale-engine` implements many-to-one deferred acceptance with stability checks and diffs; the CLI supports `db init|path`, `ingest`, `trait set|unset|show`, `graph show`, `embed`, and `similar`. The domain preference builder and matching commands come next.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed` and `similar`. Matching commands (`gale match`) and mock data (`gale seed`) come next.
 
 ## Install
 
@@ -18,7 +18,7 @@ gale version                                    # version and build info
 gale --plain version                            # the same, as JSON
 gale db path                                    # where the database lives: $GALE_HOME/gale.db
 gale db init                                    # initialize $GALE_HOME/gale.db (WAL + migrations)
-gale ingest feed.jsonl                          # ingest nodes, edges, and attrs as one revision
+gale ingest feed.jsonl [--schema doe]           # ingest nodes, edges, and attrs as one revision
 gale trait set alice prefers ps-11 --weight 0.9 # set an edge trait (append-only)
 gale trait set alice years_experience --value 5 # set a scalar attribute
 gale trait unset alice prefers ps-11            # close an open trait without deleting
@@ -28,7 +28,7 @@ gale embed [--all|--since <rev>]                # embed free-text traits into sq
 gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings + graph Jaccard)
 ```
 
-`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format.
+`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
 ## Crates
 

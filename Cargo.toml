@@ -10,6 +10,7 @@ members = [
 
 [workspace.package]
 edition = "2021"
+license = "MIT"
 repository = "https://github.com/krondor-corp/gale"
 keywords = ["matching", "gale-shapley", "deferred-acceptance", "sqlite", "cli"]
 categories = ["algorithms", "command-line-utilities"]

@@ -2,6 +2,7 @@
 name = "gale-cli"
 version = "0.1.0"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 description = "Gale CLI: command-line interface to the gale matching engine"
 keywords.workspace = true
@@ -30,6 +31,7 @@ async-trait = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 dirs = { workspace = true }
+gale-doe = { path = "../gale-doe" }
 gale-semantic = { path = "../gale-semantic" }
 gale-store = { path = "../gale-store" }
 owo-colors = { workspace = true }
