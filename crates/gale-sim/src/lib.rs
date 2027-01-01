@@ -52,8 +52,8 @@ mod pipeline;
 mod policy;
 mod runner;
 mod summary;
-pub mod welfare;
 pub mod survival;
+pub mod welfare;
 mod world;
 
 pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
@@ -66,8 +66,8 @@ pub use policy::{
 };
 pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
 pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
-pub use welfare::{WelfareError, WelfareMax, WelfareObjective, WelfareWeights};
 pub use survival::{DiscreteHazard, FittedHazard, KaplanMeier, PersonPeriod, SurvivalError};
+pub use welfare::{WelfareError, WelfareMax, WelfareObjective, WelfareWeights};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
 };
