@@ -183,6 +183,7 @@ comparison  revision: 3 @ 2026-06-01T09:00:00.000000000Z  policy: doe-default  s
   placed at their first choice              14        11
   mean rank, applicants' lists            1.42      1.80
   mean rank, vacancies' lists             1.63      3.15
+  mean distance home to school, km       12.86     12.34
   blocking pairs                             0        34
   applicants with a better offer             0        20
 ```
@@ -197,4 +198,4 @@ each other than what they got. The random draw fills about as many seats
 (here one more: a stable matching is not the largest one), but it leaves 34
 such pairs, and 20 applicants have somewhere better to go that would take
 them. `--seed` changes the draw. `--plain` prints everything: both sides'
-lists, both outcomes and every blocking pair.
+lists, both outcomes, every blocking pair and the rounds each took to form.

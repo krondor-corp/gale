@@ -46,7 +46,7 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 
 `gale seed scenario <name> --out DIR` writes a planted scenario: `ingest.jsonl` (a handful of rows), `expect.json` (the right answer `gale match` must give under the DOE default) and `truth.json` (the ranked lists both sides were planted with). Load it with `gale ingest DIR/ingest.jsonl --schema doe --at <as_of>` and `gale match --as-of <as_of>`, `as_of` from `expect.json`. `--list` lists the scenarios; see [`docs/doe.md`](docs/doe.md#planted-scenarios-gale-seed-scenario).
 
-`gale compare` fills the pinned market two ways and measures both against the preferences: deferred acceptance (applicants proposing), and a random draw in which each applicant, in lottery order, takes a random open seat among the vacancies they are qualified for. It reports applicants placed, how many got their first choice, the mean rank each side reached on its list, and blocking pairs (an applicant and a vacancy who would both rather have each other). Lists are not truncated and nothing is stored. `gale --plain compare` prints the whole comparison (both sides' lists with score parts, both outcomes, every blocking pair); the site's playground reads those files.
+`gale compare` fills the pinned market two ways and measures both against the preferences: deferred acceptance (applicants proposing), and a random draw in which each applicant, in lottery order, takes a random open seat among the vacancies they are qualified for. It reports applicants placed, how many got their first choice, the mean rank each side reached on its list, the mean distance from home to school, and blocking pairs (an applicant and a vacancy who would both rather have each other). Lists are not truncated and nothing is stored. `gale --plain compare` prints the whole comparison: both sides' lists with score parts, home and school locations, both outcomes with every blocking pair, and the rounds each outcome took to form, which the site replays.
 
 `GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
@@ -75,16 +75,22 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 | `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` (needs `mdb-export` from mdbtools for the NYSED Access databases) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
-| `make site-data` | Re-export the playground's prepared matchings into `site/src/playground` (needs `jq`) |
+| `make site-data` | Re-export the site's prepared hiring pool into `site/src/pool.json` (needs `jq`) |
 | `make site` / `make site-serve` | Copy the site into `site/dist` / serve it |
 | `make clean` | `cargo clean` and remove `site/dist` |
 
 ## Site
 
-The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`. Its **playground** reads matchings prepared by the real CLI: `site/scripts/playground.sh` seeds each world (four planted scenarios and two mock NYC worlds), ingests it, and saves `gale --plain compare` as JSON under `site/src/playground/`, which is committed. The page shows the matched and random outcomes side by side, and each teacher's and vacancy's ranked list. The "How it works" page steps through a four-teacher example that `crates/gale-engine/tests/site_walkthrough.rs` checks against the engine.
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, three pages and no build step.
+
+- **Home** (`index.html`): what gale is for, with headline numbers read from the prepared pool.
+- **How** (`how.html`): four teachers and three schools, stepped through one round at a time. `crates/gale-engine/tests/site_walkthrough.rs` checks the example against the engine.
+- **Try it** (`playground.html`): one mock pool of 150 teachers on a map of the city, matched and at random, replayed round by round.
+
+The pool is prepared by the real CLI: `site/scripts/playground.sh` seeds a world, ingests it, and saves `gale --plain compare` as `site/src/pool.json`, which is committed. The borough outlines in `site/src/nyc-boroughs.json` come from NYC Open Data through `scripts/borough_outlines.py` (see [`data/SOURCES.md`](data/SOURCES.md)).
 
 ```bash
-make site-data     # re-export the playground's matchings (needs jq)
+make site-data     # re-export the prepared pool (needs jq)
 make site          # copy the site into site/dist
 make site-serve    # serve site/dist at http://localhost:8000 (SITE_PORT=… to change)
 ```

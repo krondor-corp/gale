@@ -83,9 +83,9 @@ site: ## Build the GitHub Pages site (static files) into site/dist
 	@echo "Built $(SITE_DIST). Serve it with 'make site-serve'."
 
 .PHONY: site-data
-site-data: ## Re-export the playground's prepared matchings into site/src/playground (needs jq)
+site-data: ## Re-export the site's prepared hiring pool into site/src/pool.json (needs jq)
 	cargo build --bin gale
-	site/scripts/playground.sh target/debug/gale site/src/playground
+	site/scripts/playground.sh target/debug/gale site/src/pool.json
 
 .PHONY: site-serve
 site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
@@ -94,7 +94,7 @@ site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
 
 .PHONY: pages
 pages: site ## Publish the built site into docs/ (served by GitHub Pages from main:/docs); commit the result
-	rm -rf docs/playground docs/*.html docs/*.js docs/*.css
+	rm -rf docs/playground docs/*.html docs/*.js docs/*.css docs/*.json
 	cp -r $(SITE_DIST)/* docs/
 	touch docs/.nojekyll
 

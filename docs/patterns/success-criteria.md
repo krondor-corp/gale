@@ -17,7 +17,7 @@ make check   # cargo fmt --check + clippy -D warnings + cargo check
 make test    # cargo test --workspace
 ```
 
-If you touched the engine, the policy, the seed data or `site/`, also run `make site-data && make pages` and commit `docs/`: the playground shows prepared matchings, so they must be re-exported.
+If you touched the engine, the policy, the seed data or `site/`, also run `make site-data && make pages` and commit `docs/`: the site shows a prepared pool, so it must be re-exported.
 
 Which is, spelled out:
 

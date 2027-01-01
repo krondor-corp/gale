@@ -238,3 +238,10 @@ NYC DOE citywide (`300000010000`, NYC CHANCELLOR'S OFFICE):
   turnover. School risk can be checked against district turnover (33 units),
   charter turnover, or the SRC share of inexperienced teachers as a proxy for
   churn. None of these measures transfers between DOE schools.
+
+## `site/src/nyc-boroughs.json`
+
+- **What:** outlines of the five boroughs, for the map on the site's "Try it" page. Nothing in the engine reads it.
+- **Source:** NYC Open Data, *Borough Boundaries*: `https://data.cityofnewyork.us/resource/gthc-hcne.geojson`
+- **Retrieved:** 2027-01-01
+- **Transformations** (`scripts/borough_outlines.py`, run by hand with `uv run --no-project scripts/borough_outlines.py`): islets whose bounding box is under 0.012° are dropped, each ring is simplified (Douglas-Peucker, 0.0006°) and coordinates are rounded to four decimals.

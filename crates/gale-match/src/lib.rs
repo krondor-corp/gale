@@ -28,8 +28,8 @@ mod summary;
 
 pub use build::{BuildOptions, Preferences, Ranked, Score, DEFAULT_LIST_LEN};
 pub use compare::{
-    compare, Choice, CompareRequest, ComparedApplicant, ComparedVacancy, Comparison, Outcome,
-    Placement, Quality,
+    compare, Choice, CompareRequest, ComparedApplicant, ComparedVacancy, Comparison, Hold, Outcome,
+    Placement, Quality, Round,
 };
 pub use diff::{diff_runs, Cause, CauseLink, Move, MoveKind, RunDiff, TraitChange};
 pub use error::MatchError;

@@ -4,35 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How it works · gale</title>
-  <meta name="description" content="gale: a Rust Gale–Shapley matching engine over a time-versioned trait graph, modeled on NYC DOE teacher hiring.">
+  <meta name="description" content="gale matches teachers and schools using what both sides want, so placements last. Modeled on NYC public school hiring.">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
   <link rel="stylesheet" href="style.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem("gale-theme") || "light";</script>
 </head>
 <body>
 <header class="site">
   <div class="bar">
     <a class="brand" href="index.html">gale</a>
     <nav>
-      <a href="index.html">What gale is</a>
-      <a href="how.html" aria-current="page">How it works</a>
-      <a href="playground.html">Playground</a>
-      <a href="links.html">Repo &amp; docs</a>
+      <a href="how.html" aria-current="page">How</a>
+      <a href="playground.html">Try it</a>
     </nav>
-    <button id="theme-toggle" type="button">Dark</button>
+    <a class="github" href="https://github.com/krondor-corp/gale" aria-label="gale on GitHub" title="gale on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
   </div>
 </header>
 <main>
-<h1>How deferred acceptance works</h1>
-<p class="lede">One side proposes, the other side holds its best offers so far and rejects the rest. Nothing is final until nobody has anyone left to propose to. The result is <strong>stable</strong>: no teacher and school both prefer each other to what they got.</p>
+<h1>How it works</h1>
+<p class="lede">Teachers ask for their favorite school. Each school keeps the applicants it likes best and turns the rest away. Anyone turned away asks their next choice. It ends when nobody has anywhere left to ask, and the result <strong>holds</strong>: no teacher and school would both rather have each other than what they got.</p>
 
 <h2>Four teachers, three schools</h2>
-<p>Alice, Bob, Carol and Dave apply to P.S. 11 (2 seats), P.S. 42 (1 seat) and P.S. 84 (1 seat). Each lists the schools best first; each school ranks the teachers. Step through the rounds, then switch which side proposes.</p>
+<p>Alice, Bob, Carol and Dave apply to P.S. 11 (2 seats), P.S. 42 (1 seat) and P.S. 84 (1 seat). Each teacher lists the schools, best first, and each school ranks the teachers. Step through the rounds, then switch who asks first.</p>
 
 <div class="walk-controls">
   <div class="seg" role="group" aria-label="Who proposes">
-    <button type="button" data-proposer="applicants" aria-pressed="true">Teachers propose</button>
-    <button type="button" data-proposer="employers" aria-pressed="false">Schools propose</button>
+    <button type="button" data-proposer="applicants" aria-pressed="true">Teachers ask first</button>
+    <button type="button" data-proposer="employers" aria-pressed="false">Schools ask first</button>
   </div>
   <button type="button" id="walk-reset">⏮ Start</button>
   <button type="button" id="walk-prev">◀ Back</button>
@@ -52,22 +49,17 @@
   <div class="walk-log" id="walk-log" aria-live="polite"></div>
 </div>
 
-<h2>Why it matters which side proposes</h2>
-<p>Both runs end stable, but they differ: when teachers propose, every teacher gets the best school they could get in <em>any</em> stable matching (Alice gets P.S. 84, her second choice). When schools propose, every school does best (P.S. 84 gets Dave, its first choice, and Alice goes to P.S. 11). Two things never change: who gets placed, and how many seats each school fills (the <em>rural hospitals theorem</em>).</p>
-<p>gale's engine runs either side, checks every matching for blocking pairs, and diffs two matchings to show who moved. The example above is tested against the engine itself, in <a href="https://github.com/krondor-corp/gale/blob/main/crates/gale-engine/tests/site_walkthrough.rs"><code>crates/gale-engine/tests/site_walkthrough.rs</code></a>.</p>
+<h2>Who asks first matters a little</h2>
+<p>Both ways end with placements that hold, but they are not identical. When teachers ask first, every teacher gets the best school they could get in any lasting arrangement (Alice gets P.S. 84, her second choice). When schools ask first, schools do best (P.S. 84 gets Dave, its first choice). The same teachers get placed either way, and each school fills the same number of seats.</p>
 
-<h2>The real thing</h2>
+<h2>With real hiring</h2>
 <ul>
-  <li><strong>Many-to-one.</strong> A vacancy has seats; it holds up to that many applicants.</li>
-  <li><strong>Eligibility first.</strong> A teacher only ranks vacancies they may legally fill: the right license area and grade band, a valid certificate, fingerprint clearance.</li>
-  <li><strong>Scored preferences.</strong> Lists come from traits: home borough, grade band and incentives on the teacher's side; experience, the bilingual extension and excessed status on the school's.</li>
-  <li><strong>Linear time.</strong> Each applicant proposes to each entry on their list at most once, so a run is <code>O(applicants + vacancies + total list length)</code>.</li>
+  <li><strong>Qualifications come first.</strong> A teacher is only considered for seats they can legally fill: the right license, a valid certificate, fingerprint clearance.</li>
+  <li><strong>Preferences come from what we know.</strong> Commute, borough and school type for teachers; experience, languages and hiring priority for schools.</li>
+  <li><strong>A school can have several seats.</strong> It holds its best applicants up to that number.</li>
 </ul>
 </main>
-<footer class="site">
-  <div>gale is MIT-licensed · <a href="https://github.com/krondor-corp/gale">github.com/krondor-corp/gale</a> · Simulated results use synthetic applicants; they are illustrative, not findings.</div>
-</footer>
-<script type="module" src="site.js"></script>
+<footer class="site"><div>Mock data: synthetic teachers, real NYC schools. Results are illustrative, not findings.</div></footer>
 <script type="module" src="how.js"></script>
 </body>
 </html>

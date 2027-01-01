@@ -3,80 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>gale: stable matching for NYC teacher hiring</title>
-  <meta name="description" content="gale: a Rust Gale–Shapley matching engine over a time-versioned trait graph, modeled on NYC DOE teacher hiring.">
+  <title>gale: teachers in schools where they will stay</title>
+  <meta name="description" content="gale matches teachers and schools using what both sides want, so placements last. Modeled on NYC public school hiring.">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
   <link rel="stylesheet" href="style.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem("gale-theme") || "light";</script>
 </head>
 <body>
 <header class="site">
   <div class="bar">
     <a class="brand" href="index.html">gale</a>
     <nav>
-      <a href="index.html" aria-current="page">What gale is</a>
-      <a href="how.html">How it works</a>
-      <a href="playground.html">Playground</a>
-      <a href="links.html">Repo &amp; docs</a>
+      <a href="how.html">How</a>
+      <a href="playground.html">Try it</a>
     </nav>
-    <button id="theme-toggle" type="button">Dark</button>
+    <a class="github" href="https://github.com/krondor-corp/gale" aria-label="gale on GitHub" title="gale on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
   </div>
 </header>
 <main>
-<p class="muted small">Open source · MIT · Rust</p>
-<h1>gale: stable matching for NYC teacher hiring</h1>
-<p class="lede">gale is a Rust matching engine and CLI. It runs Gale–Shapley deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite. Its domain model is NYC Department of Education teacher hiring: certifications, license areas, school vacancies and hiring rules.</p>
+<h1>Put teachers in schools where they will stay.</h1>
+<p class="lede">Each spring, thousands of New York City teachers and about 1,800 public schools find each other one conversation at a time. gale looks at the whole pool at once and suggests placements based on what both sides want, so nobody ends up somewhere while a better fit was open to them.</p>
+
+<div class="tiles" id="headline"></div>
+<p class="small muted" id="headline-note"></p>
 
 <div class="grid2">
   <div>
     <h2>The problem</h2>
-    <p>Each spring, thousands of teachers look for positions and about 1,800 NYC public schools try to fill vacancies. In the Open Market, applicants and principals find each other one-to-one. Seats in shortage areas (special education, bilingual, TESOL, STEM) stay empty, and hard-to-staff schools compete for the same few candidates.</p>
-    <p>A clearinghouse that takes ranked preferences from both sides and returns a <em>stable</em> assignment is a well-studied alternative: no teacher and school would both rather be matched to each other than to what they got. Deferred acceptance always finds one.</p>
+    <p>Hiring one school at a time leaves a lot to chance. A teacher takes the first offer and leaves a year later for the school they wanted. A hard-to-staff school loses its best candidate to a school that never needed them. Seats in special education, bilingual and STEM stay open.</p>
+    <p>Filling a seat is not the same as filling it well. A placement lasts when neither the teacher nor the school has a better option that would take them.</p>
   </div>
   <div>
-    <h2>What gale does</h2>
+    <h2>What you get</h2>
     <ul>
-      <li><strong>Keeps a trait graph.</strong> Applicants, schools, vacancies and their traits go into a time-versioned SQLite graph. Every change is a revision, so you can ask what the graph looked like at any past moment.</li>
-      <li><strong>Knows the domain.</strong> NYSED certificate titles, the real NYC school list, and data-driven eligibility rules (license area, grade band, clearance, certificate validity) act as hard filters.</li>
-      <li><strong>Builds preferences.</strong> Each side scores the eligible counterparts as a weighted sum of typed traits under a TOML policy, and the scores become strict ranked lists.</li>
-      <li><strong>Matches.</strong> A pure engine runs many-to-one deferred acceptance with either side proposing, checks stability, and diffs two matchings.</li>
+      <li><strong>Only qualified matches.</strong> License, certificate and clearance are checked before anything else.</li>
+      <li><strong>Both sides count.</strong> Teachers' preferences (commute, borough, school) and schools' priorities (experience, language, status) both shape the result.</li>
+      <li><strong>Placements that hold.</strong> No teacher and school would both rather have each other than what they got.</li>
+      <li><strong>A reason for every match.</strong> Anyone can ask why they were placed where they were, and who was ahead of them.</li>
+      <li><strong>People still decide.</strong> gale suggests; schools make the offers and teachers choose.</li>
     </ul>
   </div>
 </div>
 
-<h2>How it fits together</h2>
-<table>
-  <thead><tr><th>Crate</th><th>Job</th></tr></thead>
-  <tbody>
-    <tr><td><code>gale-store</code></td><td>The time-versioned SQLite trait graph and JSONL ingest</td></tr>
-    <tr><td><code>gale-doe</code></td><td>NYC DOE teacher hiring: schools, certificates, vacancies, eligibility rules</td></tr>
-    <tr><td><code>gale-match</code></td><td>Preferences from the graph, engine runs pinned to a revision, stored runs, explain and diff</td></tr>
-    <tr><td><code>gale-seed</code></td><td>Deterministic mock NYC hiring worlds and planted scenarios with known right answers</td></tr>
-    <tr><td><code>gale-engine</code></td><td>Pure deferred acceptance, stability check and diff. No IO</td></tr>
-    <tr><td><code>gale-cli</code></td><td>The <code>gale</code> binary</td></tr>
-  </tbody>
-</table>
-
-<h2>Try it</h2>
-<pre><code>git clone https://github.com/krondor-corp/gale && cd gale
-make install                                   # release build into ~/.cargo/bin/gale
-gale db init                                   # create $GALE_HOME/gale.db
-gale ingest feed.jsonl --schema doe            # nodes, edges and traits, as one revision
-gale trait set alice prefers ps-11 --weight 0.9
-gale graph show alice --as-of 2026-03-01T00:00:00Z
-gale match                                     # build preferences, run deferred acceptance, store the run
-gale explain 1 alice                           # why alice got what she got</code></pre>
-<p class="small muted">Status: in progress. The store, the NYC DOE domain, the engine, <code>gale match</code> and <code>gale seed</code> are in. The <a href="playground.html">playground</a> shows prepared matchings next to a random draw among the qualified.</p>
+<h2>What it does not do</h2>
+<p>It does not fill more seats than hiring at random from qualified teachers. It fills about the same number, with people who are more likely to stay. Everything shown here runs on mock data; testing it on real hiring records is the next step.</p>
 
 <div class="grid2">
-  <div class="card"><h3 style="margin-top:0"><a href="playground.html">Playground →</a></h3><p class="small muted" style="margin:0">Prepared hiring pools, filled by matching and by a random draw among the qualified, side by side.</p></div>
-  <div class="card"><h3 style="margin-top:0"><a href="how.html">How deferred acceptance works →</a></h3><p class="small muted" style="margin:0">Step through four teachers and three schools, with either side proposing.</p></div>
-  <div class="card"><h3 style="margin-top:0"><a href="links.html">Repo &amp; docs →</a></h3><p class="small muted" style="margin:0">Source, domain model, ingest format and contributor guides.</p></div>
+  <div class="card"><h3 style="margin-top:0"><a href="playground.html">Try it →</a></h3><p class="small muted" style="margin:0">See a mock hiring pool on a map of the city, matched and at random, side by side.</p></div>
+  <div class="card"><h3 style="margin-top:0"><a href="how.html">How →</a></h3><p class="small muted" style="margin:0">Four teachers and three schools, one step at a time.</p></div>
 </div>
 </main>
-<footer class="site">
-  <div>gale is MIT-licensed · <a href="https://github.com/krondor-corp/gale">github.com/krondor-corp/gale</a> · Simulated results use synthetic applicants; they are illustrative, not findings.</div>
-</footer>
-<script type="module" src="site.js"></script>
+<footer class="site"><div>Mock data: synthetic teachers, real NYC schools. Results are illustrative, not findings.</div></footer>
+<script type="module" src="home.js"></script>
 </body>
 </html>

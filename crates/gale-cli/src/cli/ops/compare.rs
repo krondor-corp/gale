@@ -119,6 +119,9 @@ impl fmt::Display for CompareOutput {
         row(f, "mean rank, vacancies' lists", da, random, |q| {
             rank(q.mean_vacancy_rank)
         })?;
+        row(f, "mean distance home to school, km", da, random, |q| {
+            rank(q.mean_distance_km)
+        })?;
         row(f, "blocking pairs", da, random, |q| {
             q.blocking_pairs.to_string()
         })?;

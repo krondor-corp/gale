@@ -77,6 +77,76 @@ fn a_random_draw_fills_the_same_seats_but_can_send_bob_where_he_would_rather_lea
 }
 
 #[test]
+fn the_swap_sends_alice_and_bob_across_the_city() {
+    // Alice lives around the corner from P.S. 11 in Brooklyn, and Bob from
+    // P.S. 42 in Queens: matched, each travels about a mile.
+    let matched = comparison(0).deferred_acceptance;
+    let near = matched.quality.mean_distance_km.unwrap();
+    assert!(near < 2.0, "matched mean is {near} km");
+
+    // Dan has no home on record, so he is left out of the mean.
+    let dan = matched
+        .placements
+        .iter()
+        .find(|p| p.applicant.as_str() == "app:dan")
+        .unwrap();
+    assert!(dan.vacancy.is_some());
+    assert_eq!(dan.distance_km, None);
+
+    // Swapped, both cross from one borough to the other.
+    let swapped = (0..32)
+        .map(comparison)
+        .find(|c| vacancy_of(&c.random, "app:bob") == Some("vac:15K011:001"))
+        .unwrap();
+    let far = swapped.random.quality.mean_distance_km.unwrap();
+    assert!(
+        far > 5.0 * near,
+        "swapped mean is {far} km, matched {near} km"
+    );
+}
+
+/// Where everyone is held after replaying every round's moves.
+fn replayed(outcome: &Outcome) -> Vec<(String, Option<String>)> {
+    let mut held: std::collections::BTreeMap<String, Option<String>> = outcome
+        .placements
+        .iter()
+        .map(|p| (p.applicant.as_str().to_string(), None))
+        .collect();
+    for hold in outcome.rounds.iter().flat_map(|r| &r.moves) {
+        let vacancy = hold.vacancy.as_ref().map(|v| v.as_str().to_string());
+        held.insert(hold.applicant.as_str().to_string(), vacancy);
+    }
+    held.into_iter().collect()
+}
+
+#[test]
+fn replaying_the_rounds_ends_where_everyone_was_placed() {
+    for c in (0..8).map(comparison) {
+        for outcome in [&c.deferred_acceptance, &c.random] {
+            let placed: Vec<(String, Option<String>)> = outcome
+                .placements
+                .iter()
+                .map(|p| {
+                    let vacancy = p.vacancy.as_ref().map(|v| v.as_str().to_string());
+                    (p.applicant.as_str().to_string(), vacancy)
+                })
+                .collect();
+            assert_eq!(replayed(outcome), placed);
+        }
+    }
+
+    // Matched settles in one round: Alice, Bob and Dan each ask for their
+    // first choice and nobody is turned away.
+    let matched = comparison(0).deferred_acceptance;
+    assert_eq!(matched.rounds.len(), 1);
+    assert_eq!(matched.rounds[0].asked, 3);
+    assert_eq!(matched.rounds[0].turned_away, 0);
+
+    // The random draw is three turns; Carol, eligible for nothing, has none.
+    assert_eq!(comparison(0).random.rounds.len(), 3);
+}
+
+#[test]
 fn both_outcomes_are_judged_on_the_same_untruncated_lists() {
     let c = comparison(0);
 

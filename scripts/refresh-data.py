@@ -585,7 +585,15 @@ Run `make refresh-data` (`scripts/refresh-data.py`) to re-fetch and rebuild them
   `area` (`childhood`, `ela`, `math`, `science`, `social_studies`, `swd`,
   `tesol`, `bilingual_ext`, `arts`, `pe`, `cte`, `other`).
 
-{nysed_section}"""
+{nysed_section}
+
+## `site/src/nyc-boroughs.json`
+
+- **What:** outlines of the five boroughs, for the map on the site's "Try it" page. Nothing in the engine reads it.
+- **Source:** NYC Open Data, *Borough Boundaries*: `https://data.cityofnewyork.us/resource/gthc-hcne.geojson`
+- **Retrieved:** 2027-01-01
+- **Transformations** (`scripts/borough_outlines.py`, run by hand with `uv run --no-project scripts/borough_outlines.py`): islets whose bounding box is under 0.012° are dropped, each ring is simplified (Douglas-Peucker, 0.0006°) and coordinates are rounded to four decimals.
+"""
     SOURCES_MD.write_text(content, encoding="utf-8")
 
 
