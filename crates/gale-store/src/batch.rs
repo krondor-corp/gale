@@ -6,7 +6,7 @@
 //! actually changes.
 
 use chrono::{DateTime, Utc};
-use rusqlite::Transaction;
+use rusqlite::{Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -39,7 +39,11 @@ pub struct WriteBatch<'a> {
 impl<'a> WriteBatch<'a> {
     /// Start a write batch stamped with an explicit UTC timestamp.
     pub fn begin(db: &'a mut Database, at: DateTime<Utc>) -> Result<Self, StoreError> {
-        let tx = db.conn_mut().transaction()?;
+        // Take the write lock now, so a concurrent writer waits (busy_timeout)
+        // instead of failing when this transaction's first write upgrades it.
+        let tx = db
+            .conn_mut()
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         Ok(Self {
             tx,
             at,

@@ -48,6 +48,11 @@ pub(super) fn applicant(
             return None;
         }
     };
+    // An applicant who is not looking (hired, withdrawn, resigned) is not in
+    // the market; one who never said is.
+    if r.get::<bool>("seeking", issues) == Some(false) {
+        return None;
+    }
     let status: ApplicantStatus = r.get("status", issues).unwrap_or(ApplicantStatus::NewHire);
     let clearance = r
         .parse::<ClearanceStatus>("clearance", issues)

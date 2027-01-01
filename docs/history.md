@@ -7,7 +7,7 @@ All history enters through this one format. The mock feed fills it today; real N
 ## Two clocks
 
 - `at` is **when the event happened** (stored as `occurred_at`).
-- The store **revision** is **when gale learned of it** (stored as `created_revision`). A file loads in one revision.
+- The store **revision** is **when gale learned of it** (stored as `created_revision`). A file loads in one revision. The revision is stamped with `--at` (RFC 3339, default now), like `gale ingest --at`; replaying dated files, pass each file's day so `gale match` pins and the store's valid time line up.
 
 A fit made as of revision `R` reads `HistEvent::list_known_at(valid_ts, R)`: events with `occurred_at <= valid_ts` and `created_revision <= R`. A back-dated event loaded after `R` stays invisible to it, however early it happened. This is the same convention as the trait graph's `GraphSnapshot::known_at` (see [`ingest.md`](ingest.md)); events are never closed, so there is no close to ignore.
 
@@ -64,6 +64,23 @@ The list is closed: the `hist_event.kind` column has a `CHECK` on it, and `gale_
   ```
 
 - **Provenance.** `source` is `mock:gale-seed@<sha>` for the mock feed or `doe:<file>` for DOE files. `gale history ingest` defaults it to `doe:<file name>`; pass `--source` to override it.
+
+## The mock feed
+
+`gale seed feed` (see [`walkthrough.md`](walkthrough.md#8-a-hiring-year-seed--feed--watch)) writes **one history file per day**, `<date>.history.jsonl`, next to that day's graph file `<date>.jsonl`. Per-day files keep the two clocks honest: replayed in order, each day's events are learned in that day's revision, after the graph rows that declare the teachers they name. Every event is stamped `<date>T09:00:00Z`, ids are `ev-<seed>-<n>` (numbered across the whole feed), and `source` is `mock:gale-seed@<sha>` of the binary that wrote it (also in `feed.json`).
+
+| Kind | When | Fields |
+|------|------|--------|
+| `vacancy_open` | A posting goes up | `payload`: `seats`, `license_area`, `posting_end` |
+| `vacancy_close` | Its last seat fills (`outcome` `filled`), or its window ended the day before with seats left (`withdrawn`, `payload.seats_left`) | |
+| `application` | On a hiring day, for each vacancy on a looking teacher's ranked list (only eligible vacancies are listed) she has not applied to before | |
+| `offer` | Each pair the matcher made on the previous day's graph | |
+| `offer_response` | The same day, for every offer: `accepted` for the one she picks, `declined` (`payload.for` = `offer`, `stay` or `outside`) for the rest | |
+| `hire` | The accepted offer; the same pair becomes the graph's hire rows | |
+| `transfer` | A hire of a teacher employed at another school (`payload.from`) | |
+| `exit` | Excessing (`outcome` `excessed`, `payload.by` `school`), resignations and employed teachers who take the outside option (`left`, `teacher`) | |
+
+A teacher picks, among the offers she holds, staying at her school (if she has one) and the outside option, the one with the highest planted teacher utility from `truth.json` plus Gumbel noise of `truth.scale`, so a refit on offer responses can recover the coefficients. The matcher runs once per hiring day, so a teacher holds at most one offer at a time; she stops looking after she answers it. No `hire` is ever written without an `accepted` `offer_response` for the same teacher, school and vacancy.
 
 ## Table
 
@@ -130,7 +147,7 @@ The outside option has utility 0: for a teacher, leaving the system; for a schoo
 gale db init
 gale ingest roster.jsonl                         # teachers and schools as nodes
 gale history ingest hires-2024.jsonl             # source: doe:hires-2024.jsonl
-gale history ingest mock-history.jsonl --source mock:gale-seed@abc1234
+gale history ingest feed/2026-06-15.history.jsonl --source mock:gale-seed@abc1234 --at 2026-06-15T09:00:00Z
 cat hires-2024.jsonl | gale history ingest -     # from stdin
 gale history check
 gale --plain history check

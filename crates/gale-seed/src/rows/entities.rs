@@ -1,11 +1,11 @@
 //! Rows for one applicant, school or vacancy, with the vocabulary they use.
 
 use gale_doe::{ApplicantStatus, ClearanceStatus, DoeNodeKind, DoeRelation, SchoolDbn};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::{vocab, RowSet};
 use crate::dist::{Clearance, Status};
-use crate::world::{band_of, SeedApplicant, SeedSchool, SeedVacancy};
+use crate::world::{band_of, SeedApplicant, SeedCert, SeedSchool, SeedVacancy};
 
 /// A school: its node, location, band, features and need statement.
 pub fn school(s: &SeedSchool) -> RowSet {
@@ -133,15 +133,12 @@ pub fn applicant(a: &SeedApplicant, schools: &[SeedSchool]) -> RowSet {
 
     for cert in &a.certs {
         let c = vocab::certificate(&mut rows, &cert.code);
-        let mut value = json!({
-            "cert_type": cert.cert_type,
-            "issued_on": cert.issued_on.to_string(),
-            "active": true,
-        });
-        if let Some(e) = cert.expires_on {
-            value["expires_on"] = json!(e.to_string());
-        }
-        rows.edge(id, DoeRelation::HoldsCertificate, &c, Some(value));
+        rows.edge(
+            id,
+            DoeRelation::HoldsCertificate,
+            &c,
+            Some(certificate_value(cert, true)),
+        );
         let license = vocab::license(&mut rows, cert.license);
         rows.edge(
             id,
@@ -174,6 +171,19 @@ pub fn applicant(a: &SeedApplicant, schools: &[SeedSchool]) -> RowSet {
         rows.attr(id, "applicant_statement", a.statement.as_str());
     }
     rows
+}
+
+/// The value of a `holds_certificate` edge; `active: false` once it lapses.
+pub fn certificate_value(cert: &SeedCert, active: bool) -> Value {
+    let mut value = json!({
+        "cert_type": cert.cert_type,
+        "issued_on": cert.issued_on.to_string(),
+        "active": active,
+    });
+    if let Some(e) = cert.expires_on {
+        value["expires_on"] = json!(e.to_string());
+    }
+    value
 }
 
 /// Declare a school's node (same label everywhere) and return its id.

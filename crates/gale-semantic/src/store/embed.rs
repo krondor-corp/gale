@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use chrono::Utc;
 use gale_store::{format_timestamp, Attr, Revision, RevisionRecord};
-use rusqlite::params;
+use rusqlite::{params, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 use crate::embedder::Embedder;
@@ -124,7 +124,12 @@ pub fn embed_traits(
     let now_str = format_timestamp(Utc::now());
     let insert_vec_sql = format!("INSERT INTO {vec_table} (rowid, embedding) VALUES (?1, ?2)");
 
-    let tx = store.db_mut().conn_mut().transaction()?;
+    // Take the write lock now, so a concurrent writer waits (busy_timeout)
+    // instead of failing when this transaction's first write upgrades it.
+    let tx = store
+        .db_mut()
+        .conn_mut()
+        .transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut embedded = 0usize;
     {
         let mut insert_meta = tx.prepare(

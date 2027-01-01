@@ -1,4 +1,4 @@
-# Walkthrough: seed → ingest → embed → match → change a trait → watch/diff
+# Walkthrough: seed → ingest → embed → match → change a trait → watch/diff → a hiring year
 
 This walks one mock NYC hiring market from nothing to a matching, changes a
 teacher's status, and watches the matching change. Every command accepts
@@ -178,3 +178,97 @@ move when it is on the applicant, on the vacancy it left or got (or their
 schools), on a rival who took its old seat or held its new one, or, failing
 those, on the nearest applicant along a chain of rivals. A change of policy
 or proposer between the runs is reported as well.
+
+## 8. A hiring year: seed → feed → watch
+
+Steps 1–7 change one trait by hand. `gale seed feed` changes the graph the
+way a hiring year would, one dated revision per day, so `gale watch` and
+`gale diff` can be exercised as in real use. The end-to-end test
+`alice_feeds_a_seeded_world_from_march_to_october_replays_it_and_diffs_two_june_days`
+in `crates/gale-cli/tests/feed.rs` runs these steps on 200 applicants and
+checks the diff between two June days against a checked-in list.
+
+```bash
+export GALE_HOME=$(mktemp -d)
+gale seed world --seed 42 --applicants 200 --out world/
+gale seed feed --seed 7 --from 2026-03-01 --to 2026-10-31 --world world/ --out feed/
+```
+
+```text
+fed 245 days, 2026-03-01 to 2026-10-31 (seed 7, world seed 42) feed/
+  hiring days: 31  applicants: 322  vacancies: 386
+  graph revisions: 191  history revisions: 191
+  application     4031
+  exit            46
+  hire            101
+  offer           280
+  offer_response  280
+  transfer        16
+  vacancy_close   347
+  vacancy_open    386
+```
+
+`feed/` holds, for every day, `<date>.jsonl` (graph rows for `gale ingest
+--schema doe`) and `<date>.history.jsonl` (events for `gale history
+ingest`), either of which may be empty, plus `feed.json` (seed, dates,
+counts, data and file hashes). The first day's file also holds the world's
+schools and applicants, so the feed replays into an empty store on its own;
+a world vacancy goes up on its posting day. The calendar is
+[`data/seed/calendar.toml`](../data/seed/calendar.toml):
+
+- **All year:** new certificates (new applicants), certificates lapsing on
+  their expiry date (`active: false`), withdrawals (`seeking: false`).
+- **March to May:** vacancy postings ramp up.
+- **June:** excessing. Schools lose positions, and their least senior
+  teachers become `excessed_atr`, leave `employed_at` and look again.
+- **June to August:** the Open Market Transfer window opens and closes
+  (`open_market` set and unset on transfer applicants; postings carry the
+  same window), and hiring days come twice a week.
+- **September to October:** late postings, weekly hiring, a few
+  resignations.
+
+On a hiring day the feed runs the matcher (the DOE default policy, with
+embeddings, applicants proposing) on the previous day's graph. Every pair it
+makes is an offer; each teacher accepts it, stays at her school, or takes the
+outside option, whichever the planted teacher utility in `world/truth.json`
+plus Gumbel noise ranks first. An accepted offer is a hire: the vacancy's
+`seats` go down, the teacher is `employed_at` the school, and she stops
+looking (`seeking: false`, which leaves her out of later markets). A teacher
+who declines stops looking too. No hire is made for a pair the engine did
+not produce. The same world, seed and dates give byte-identical files.
+
+Load the first day (the world), start `gale watch`, then replay the other
+days from another terminal. Pass each day as `--at`, so revisions, runs and
+the eligibility rules see the simulated date:
+
+```bash
+gale db init
+gale ingest feed/2026-03-01.jsonl --schema doe --at 2026-03-01T09:00:00Z
+gale watch --interval 1          # terminal 1
+```
+
+```bash
+source=$(jq -r .source feed/feed.json)   # terminal 2
+for f in feed/????-??-??.jsonl; do
+  d=$(basename "$f" .jsonl)
+  gale ingest "$f" --schema doe --at "${d}T09:00:00Z"
+  gale history ingest "feed/$d.history.jsonl" --source "$source" --at "${d}T09:00:00Z"
+done
+```
+
+Re-ingesting the first day is a no-op. `gale watch` re-runs and diffs
+whenever it sees the revision move. An empty file makes no revision, so the
+store ends at one revision per non-empty file (`graph_days + history_days`
+in `feed.json`). Afterwards, any two days can be compared by pinning a run
+to each (use the run ids `gale match` prints; `gale watch` stored runs too):
+
+```bash
+gale match --as-of 2026-06-22T09:00:00Z     # run A
+gale match --as-of 2026-06-26T09:00:00Z     # run B
+gale diff A B
+```
+
+Across hiring days most moves are teachers hired or gone (off the market,
+so `lost` a match in the later run) and the rivals who take the seats they
+held (`gained`). `gale history check` lists every event kind; see
+[`history.md`](history.md) for what the feed writes.

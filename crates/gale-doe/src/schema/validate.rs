@@ -117,6 +117,8 @@ fn validate_attr_value(kind: DoeNodeKind, key: DoeAttrKey, value: &Value) -> Res
         }
         DoeAttrKey::Tenured
         | DoeAttrKey::PrincipalRelease
+        | DoeAttrKey::Seeking
+        | DoeAttrKey::OpenMarket
         | DoeAttrKey::HardToStaff
         | DoeAttrKey::ShortageArea => {
             if value.is_boolean() {
