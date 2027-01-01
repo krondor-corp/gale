@@ -166,16 +166,6 @@ impl RunRecord {
         }
         Ok(out)
     }
-
-    /// The policy the run was scored with.
-    pub fn policy(&self, db: &Database) -> Result<MatchPolicy, MatchError> {
-        let raw: String = db.conn().query_row(
-            "SELECT policy FROM match_runs WHERE id = ?1",
-            params![self.id.0],
-            |row| row.get(0),
-        )?;
-        Ok(serde_json::from_str(&raw)?)
-    }
 }
 
 fn row_to_record(row: &Row<'_>) -> rusqlite::Result<Result<RunRecord, MatchError>> {

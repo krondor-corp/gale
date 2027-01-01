@@ -116,7 +116,6 @@ fn both_proposers_find_the_same_matching_here_and_runs_are_listed_in_order() {
         RunRecord::get(RunId::new(99), store.db()),
         Err(MatchError::RunNotFound(_))
     ));
-    assert_eq!(a.policy(store.db()).unwrap(), MatchPolicy::doe_default());
 }
 
 #[test]

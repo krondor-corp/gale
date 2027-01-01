@@ -1,8 +1,10 @@
 //! Running a match: pin a revision, build preferences, run deferred
 //! acceptance, check stability, and store everything in SQLite.
 
-mod detail;
+mod event;
+mod list;
 mod migrate;
+mod participant;
 mod record;
 
 use chrono::{DateTime, Utc};
@@ -21,8 +23,10 @@ use crate::policy::MatchPolicy;
 use crate::signals::Signals;
 use crate::summary::{applicant_rank, vacancy_rank, RunSummary};
 
-pub use detail::{EventKind, ListEntry, RunApplicant, RunEvent, RunVacancy, Side};
+pub use event::{EventKind, RunEvent};
+pub use list::ListEntry;
 pub use migrate::migrate;
+pub use participant::{RunApplicant, RunVacancy, Side};
 pub use record::{proposer_str, BlockingPairRef, RunId, RunRecord, Stability};
 
 /// What to run.

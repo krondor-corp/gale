@@ -25,16 +25,12 @@ mod run;
 mod signals;
 mod summary;
 
-pub use build::{
-    lottery, BuildOptions, Preferences, Ranked, Score, COMMUTE_MINUTES_PER_KM, DEFAULT_LIST_LEN,
-};
+pub use build::{BuildOptions, Preferences, Ranked, Score, DEFAULT_LIST_LEN};
 pub use diff::{diff_runs, Cause, CauseLink, Move, MoveKind, RunDiff, TraitChange};
 pub use error::MatchError;
 pub use explain::{explain, Explanation, Ineligible, Proposal, ProposalOutcome};
 pub use pin::{AsOf, Pin};
-pub use policy::{
-    ApplicantWeights, ExcessedPriority, MatchPolicy, SchoolWeights, DOE_DEFAULT_TOML,
-};
+pub use policy::{ApplicantWeights, ExcessedPriority, MatchPolicy, SchoolWeights};
 pub use run::{
     migrate, proposer_str, run_match, BlockingPairRef, EventKind, ListEntry, MatchRequest,
     MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,

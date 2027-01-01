@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::policy::MatchPolicy;
 use crate::signals::Signals;
-pub use score::{Score, COMMUTE_MINUTES_PER_KM};
+pub use score::Score;
 
 /// Default length of each ranked list.
 pub const DEFAULT_LIST_LEN: usize = 20;
@@ -181,7 +181,7 @@ fn rank(list: &mut Vec<Ranked>, ids: &[&str], opts: BuildOptions) {
 
 /// A candidate's lottery number: FNV-1a over `id`, keyed by `seed`, through
 /// the SplitMix64 finalizer. Stable across platforms and releases.
-pub fn lottery(seed: u64, id: &str) -> u64 {
+pub(crate) fn lottery(seed: u64, id: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ seed;
     for b in id.bytes() {
         h ^= u64::from(b);

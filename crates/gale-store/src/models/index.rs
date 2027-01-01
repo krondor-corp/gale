@@ -1,5 +1,5 @@
-//! A borrowed, in-memory index over a [`GraphSnapshot`]: nodes by id and by
-//! external id, attributes by key, and edges by endpoint.
+//! A borrowed, in-memory index over a [`GraphSnapshot`]: nodes by id and
+//! kind, attributes by key, and edges by endpoint.
 //!
 //! Readers that walk the whole graph (domain hydration, pairwise similarity,
 //! diffs between two revisions) build one index per snapshot instead of
@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::Value;
 
-use crate::ids::{ExternalId, NodeId};
+use crate::ids::NodeId;
 use crate::models::edge::Edge;
 use crate::models::graph::GraphSnapshot;
 use crate::models::node::Node;
@@ -18,7 +18,6 @@ use crate::models::node::Node;
 #[derive(Debug)]
 pub struct SnapshotIndex<'a> {
     nodes: HashMap<NodeId, &'a Node>,
-    by_external_id: HashMap<&'a str, &'a Node>,
     attrs: HashMap<NodeId, BTreeMap<&'a str, &'a Value>>,
     outgoing: HashMap<NodeId, Vec<&'a Edge>>,
     incoming: HashMap<NodeId, Vec<&'a Edge>>,
@@ -29,14 +28,12 @@ impl<'a> SnapshotIndex<'a> {
     pub fn new(snapshot: &'a GraphSnapshot) -> Self {
         let mut index = Self {
             nodes: HashMap::with_capacity(snapshot.nodes.len()),
-            by_external_id: HashMap::with_capacity(snapshot.nodes.len()),
             attrs: HashMap::new(),
             outgoing: HashMap::new(),
             incoming: HashMap::new(),
         };
         for node in &snapshot.nodes {
             index.nodes.insert(node.id, node);
-            index.by_external_id.insert(node.external_id.as_str(), node);
         }
         for attr in &snapshot.attrs {
             index
@@ -59,11 +56,6 @@ impl<'a> SnapshotIndex<'a> {
         self.nodes.get(&id).copied()
     }
 
-    /// The node with external id `external_id`, if it is in the snapshot.
-    pub fn node_by_external_id(&self, external_id: &ExternalId) -> Option<&'a Node> {
-        self.by_external_id.get(external_id.as_str()).copied()
-    }
-
     /// Nodes of `kind`, ordered by external id.
     pub fn nodes_of_kind(&self, kind: &str) -> Vec<&'a Node> {
         let mut nodes: Vec<&'a Node> = self
@@ -79,14 +71,6 @@ impl<'a> SnapshotIndex<'a> {
     /// The value of attribute `key` on `node`.
     pub fn attr(&self, node: NodeId, key: &str) -> Option<&'a Value> {
         self.attrs.get(&node).and_then(|m| m.get(key)).copied()
-    }
-
-    /// Every attribute on `node`, by key.
-    pub fn attrs(&self, node: NodeId) -> impl Iterator<Item = (&'a str, &'a Value)> + '_ {
-        self.attrs
-            .get(&node)
-            .into_iter()
-            .flat_map(|m| m.iter().map(|(k, v)| (*k, *v)))
     }
 
     /// Outgoing edges of `node` with relation `rel`, paired with their targets.
@@ -134,7 +118,7 @@ mod tests {
 
     use crate::batch::WriteBatch;
     use crate::database::Database;
-    use crate::ids::{AttrKey, NodeKind, Relation};
+    use crate::ids::{AttrKey, ExternalId, NodeKind, Relation};
 
     use super::*;
 
@@ -187,14 +171,10 @@ mod tests {
             .map(|n| n.external_id.as_str())
             .collect();
         assert_eq!(applicants, ["alice"]);
-        let found = index
-            .node_by_external_id(&ExternalId::new("ps-11-math").unwrap())
-            .unwrap();
-        assert_eq!(found.id, vac);
+        assert_eq!(index.node(vac).unwrap().external_id.as_str(), "ps-11-math");
 
         // Attributes and edges in both directions.
         assert_eq!(index.attr(alice, "years_experience"), Some(&json!(4)));
-        assert_eq!(index.attrs(alice).count(), 1);
         let held = index.outgoing(alice, "holds_license");
         assert_eq!(held[0].1.external_id.as_str(), "lic:math_7_12");
         let poster = index.incoming(vac, "has_vacancy");
