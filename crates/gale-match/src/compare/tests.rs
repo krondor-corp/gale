@@ -162,4 +162,10 @@ fn both_outcomes_are_judged_on_the_same_untruncated_lists() {
     let ranked: Vec<&str> = ps42.list.iter().map(|l| l.id.as_str()).collect();
     assert_eq!(ranked, ["app:bob", "app:alice"]);
     assert_eq!(c.seats, 4);
+
+    // Each carries what the graph says about them, for a reader to look at.
+    assert_eq!(alice.profile.years_experience, 20);
+    assert_eq!(alice.profile.preferences.len(), 1);
+    assert!(!ps42.school_profile.hard_to_staff);
+    assert_eq!(ps42.posting.seats, 1);
 }

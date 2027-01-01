@@ -131,7 +131,7 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .mark.rnd { border-color: var(--muted); color: var(--muted); }
 .mark.better { border-color: var(--s2); color: var(--s2); }
 tr.selected td { background: var(--faint); }
-.detail { max-height: 36rem; overflow-y: auto; }
+.detail { max-height: 46rem; overflow-y: auto; }
 .detail td { white-space: normal; }
 #applicants td, #vacancies td { white-space: normal; }
 #applicants td.num, #vacancies td.num { white-space: nowrap; }
@@ -167,6 +167,11 @@ tr.selected td { background: var(--faint); }
 .try { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (max-width: 52rem) { .try { grid-template-columns: 1fr; } }
 .grid2 .table-wrap { max-height: 24rem; }
+.detail h4 { font-size: 0.87rem; font-weight: 650; margin: 1rem 0 0.3rem; }
+.detail blockquote { margin: 0 0 0.75rem; padding-left: 0.7rem; border-left: 2px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0; font-size: 0.87rem; }
+.profile dt { color: var(--muted); }
+.profile dd { margin: 0; }
 </style>
 </head>
 <body>

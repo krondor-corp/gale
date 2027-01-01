@@ -133,8 +133,13 @@ const PAGES = {
     expect(/^Teacher \\d+$/.test($("#detail h3").textContent), "a teacher in the detail panel, got: " + $("#detail h3")?.textContent);
     expect(all("#map .rather").length > 0, "dashed lines to the schools they would rather have");
     expect(all("#detail .mark.better").length > 0, "their list marked");
+    expect(/Status/.test($("#detail .profile").textContent) && /Certified in/.test($("#detail .profile").textContent), "the teacher's profile");
+    expect($("#detail blockquote").textContent.length > 20, "the teacher's statement");
+    expect(/Their preferences/.test($("#detail").textContent), "the teacher's ranked preferences");
     click($("#map .school"));
     expect(/ at /.test($("#detail h3").textContent), "a seat in the detail panel");
+    expect(/Students/.test($("#detail .profile").textContent), "the school's profile");
+    expect(/The school's preferences/.test($("#detail").textContent), "the school's ranked preferences");
     click($('[data-outcome="deferred_acceptance"]'));
     expect(all("#map .trip").length === final, "the matched result again");`,
 };

@@ -18,7 +18,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use gale_doe::{GeoPoint, Market};
+use gale_doe::{Applicant, GeoPoint, Market, SchoolProfile, Vacancy};
 use gale_engine::{
     deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Instance, Matching,
     Proposer,
@@ -59,6 +59,9 @@ pub struct ComparedApplicant {
     /// Where the applicant lives, when the graph says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home: Option<GeoPoint>,
+    /// What the graph says about them: status, certificates, licenses,
+    /// experience, languages and stated preferences.
+    pub profile: Applicant,
     pub list: Vec<Choice>,
 }
 
@@ -74,6 +77,15 @@ pub struct ComparedVacancy {
     /// Where the school is, when the graph says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<GeoPoint>,
+    /// The posting: subject, setting, grades and what the school prefers.
+    pub posting: Vacancy,
+    /// The school: district, band, type, whether it is hard to staff.
+    pub school_profile: SchoolProfile,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enrolment: Option<u32>,
+    /// Economic Need Index, `0..=1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub need_index: Option<f64>,
     pub list: Vec<Choice>,
 }
 
@@ -172,6 +184,7 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
                 id: a.node.external_id.clone(),
                 label: a.node.label.clone(),
                 home: a.home,
+                profile: a.applicant.clone(),
                 list: choices(list, vacancy_id),
             })
             .collect(),
@@ -189,6 +202,10 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
                     borough: school.profile.borough.to_string(),
                     seats: u32::from(v.vacancy.seats),
                     location: school.location,
+                    posting: v.vacancy.clone(),
+                    school_profile: school.profile.clone(),
+                    enrolment: school.enrolment,
+                    need_index: school.need_index,
                     list: choices(list, applicant_id),
                 }
             })
