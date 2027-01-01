@@ -68,7 +68,7 @@ fmt-check: ## Check code formatting
 
 .PHONY: refresh-data
 refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
-	python3 scripts/refresh-data.py
+	uv run --no-project scripts/refresh-data.py
 
 # Dev-only: needs uv (https://docs.astral.sh/uv/). Tests never run this;
 # they read the committed fixture.

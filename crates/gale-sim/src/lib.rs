@@ -25,6 +25,14 @@
 //! [`ConditionalLogit`] over [`ChoiceSituation`]s, fitted by Newton–Raphson
 //! into an [`Estimate`].
 //!
+//! # Survival
+//!
+//! [`survival`] is the churn baseline the structural model is judged
+//! against: a [`DiscreteHazard`] (logit link, fitted by the same
+//! Newton–Raphson as the conditional logit) and [`KaplanMeier`] by tenure,
+//! over in-memory [`PersonPeriod`] rows, each scoring the probability that
+//! a teacher leaves their school in the next period.
+//!
 //! # Monte Carlo
 //!
 //! [`MonteCarlo`] repeats that over many draws, each with Gumbel taste noise
@@ -45,6 +53,7 @@ mod policy;
 mod runner;
 mod summary;
 pub mod welfare;
+pub mod survival;
 mod world;
 
 pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
@@ -58,6 +67,7 @@ pub use policy::{
 pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
 pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
 pub use welfare::{WelfareError, WelfareMax, WelfareObjective, WelfareWeights};
+pub use survival::{DiscreteHazard, FittedHazard, KaplanMeier, PersonPeriod, SurvivalError};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
 };

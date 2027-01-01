@@ -20,6 +20,16 @@ A policy what-if: add an incentive to hard-to-staff schools in applicants' score
 
 Applicant-proposing and school-proposing agree for 99% of applicants: with short, correlated lists there is almost no room between the two stable extremes.
 
+## Survival baseline
+
+`gale_sim::survival` is the baseline the structural churn model (choice model plus deferred acceptance over parameter draws) is judged against in the back-test. It is optional to run, since exits may not be in the data, but it is tested on synthetic data.
+
+- Input: in-memory `PersonPeriod` rows, one per teacher per year at a school (one period per hiring season): teacher, tenure, covariates (such as tenure, experience, school features, borough, prior transfers), and whether they left the school (moved or left). A censored teacher just has no row with `left`. Building rows from the store is the back-test's job.
+- `DiscreteHazard`: logistic regression of leaving on the covariates plus an intercept, fitted by the conditional logit's Newton–Raphson (`estimate::maximize`, through the same fit that gives the plain and teacher-clustered covariance) into an `Estimate`. `FittedHazard::predict` scores a teacher's probability of leaving in the next period.
+- `KaplanMeier`: the floor, the leaving rate by tenure alone (`predict`), with the survivor function (`survival`) and life table. A tenure with no rows takes the nearest observed tenure below it.
+
+Its tests recover a planted hazard over 200 replications of 4,000 teachers (coverage of the 95% interval within 90–99%, bias under 2 Monte Carlo standard errors) and check Kaplan–Meier against a hand-computed life table.
+
 ## Monte Carlo runner
 
 `gale_sim::MonteCarlo` is the workspace version of the trials loop above. Given `(world, policy, seed, draws)`:

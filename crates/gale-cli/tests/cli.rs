@@ -38,7 +38,8 @@ fn alice_asks_for_help_and_sees_every_command() {
     assert!(out.status.success());
     let help = stdout(&out);
     for needle in [
-        "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "--plain",
+        "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "history",
+        "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -83,7 +84,7 @@ fn alice_finds_and_initializes_the_database_under_gale_home() {
     let json = parse_json(&out);
     assert_eq!(json["db"], db.display().to_string());
     assert_eq!(json["created"], true);
-    assert_eq!(json["schema_version"], 2);
+    assert_eq!(json["schema_version"], 3);
     assert_eq!(json["revision"], 0);
     assert!(db.exists());
 
@@ -91,7 +92,7 @@ fn alice_finds_and_initializes_the_database_under_gale_home() {
     let out = gale(home.path(), &["db", "init", "--plain"]);
     let json = parse_json(&out);
     assert_eq!(json["created"], false);
-    assert_eq!(json["schema_version"], 2);
+    assert_eq!(json["schema_version"], 3);
 
     // `db path --plain` now reports `exists: true`.
     let out = gale(home.path(), &["db", "path", "--plain"]);
@@ -687,4 +688,90 @@ fn alice_ingests_a_doe_feed_with_schema_doe_and_invalid_vocabulary_is_rejected()
     // Rollback verified: `bob` was not inserted.
     let out = gale(home.path(), &["graph", "show", "bob"]);
     assert!(!out.status.success());
+}
+
+#[test]
+fn alice_loads_her_hiring_history_twice_and_checks_which_kinds_are_missing() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+
+    // Alice and P.S. 15 arrive through `gale ingest`.
+    let roster = home.path().join("roster.jsonl");
+    std::fs::write(
+        &roster,
+        r#"
+{"type": "node", "kind": "applicant", "external_id": "t-00412", "label": "Alice Rivera"}
+{"type": "node", "kind": "school", "external_id": "01M015", "label": "P.S. 15"}
+"#,
+    )
+    .unwrap();
+    assert!(gale(home.path(), &["ingest", roster.to_str().unwrap()])
+        .status
+        .success());
+
+    // Her history at P.S. 15: an opening, her application, her acceptance and her exit.
+    let history = home.path().join("hires-2024.jsonl");
+    std::fs::write(
+        &history,
+        r#"
+{"external_id":"ev-1","kind":"vacancy_open","at":"2024-03-01T00:00:00Z","school":"01M015","vacancy":"v-88","payload":{"area":"swd-7-12","seats":1}}
+{"external_id":"ev-2","kind":"application","at":"2024-03-09T00:00:00Z","teacher":"t-00412","school":"01M015","vacancy":"v-88"}
+{"external_id":"ev-4","kind":"offer_response","at":"2024-04-05T00:00:00Z","teacher":"t-00412","school":"01M015","vacancy":"v-88","outcome":"accepted"}
+{"external_id":"ev-5","kind":"exit","at":"2026-06-30T00:00:00Z","teacher":"t-00412","school":"01M015","outcome":"left","payload":{"by":"teacher"}}
+"#,
+    )
+    .unwrap();
+    let file = history.to_str().unwrap();
+
+    // First load: four events in revision 2, sourced from the file name.
+    let json = parse_json(&gale(home.path(), &["--plain", "history", "ingest", file]));
+    assert_eq!(json["changed"], true);
+    assert_eq!(json["revision"], 2);
+    assert_eq!(json["events_created"], 4);
+    assert_eq!(json["source"], "doe:hires-2024.jsonl");
+
+    // Second load: nothing changes.
+    let out = gale(home.path(), &["history", "ingest", file]);
+    assert!(out.status.success());
+    assert!(stdout(&out).contains("no changes (revision 2)"));
+    let json = parse_json(&gale(home.path(), &["--plain", "history", "ingest", file]));
+    assert_eq!(json["changed"], false);
+    assert_eq!(json["events_created"], 0);
+    assert_eq!(json["unchanged"], 4);
+
+    // `check` lists every kind and says what the missing offers rule out.
+    let out = gale(home.path(), &["history", "check"]);
+    assert!(out.status.success());
+    let text = stdout(&out);
+    assert!(
+        text.contains("4 events, 2024-03-01 to 2026-06-30"),
+        "{text}"
+    );
+    assert!(text.contains("no offer-based"), "{text}");
+
+    let json = parse_json(&gale(home.path(), &["--plain", "history", "check"]));
+    assert_eq!(json["total"], 4);
+    assert_eq!(json["kinds"].as_array().unwrap().len(), 8);
+    assert_eq!(json["kinds"][2]["kind"], "application");
+    assert_eq!(json["kinds"][2]["count"], 1);
+    let missing: Vec<&str> = json["gaps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| g["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(missing, ["vacancy_close", "offer", "hire", "transfer"]);
+
+    // A file naming Bob, who is not in the graph, fails and writes nothing.
+    let bad = home.path().join("bob.jsonl");
+    std::fs::write(
+        &bad,
+        r#"{"external_id":"ev-9","kind":"hire","at":"2024-04-05T00:00:00Z","teacher":"t-bob","school":"01M015"}"#,
+    )
+    .unwrap();
+    let out = gale(home.path(), &["history", "ingest", bad.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("unknown teacher node `t-bob`"));
+    let json = parse_json(&gale(home.path(), &["--plain", "history", "check"]));
+    assert_eq!(json["total"], 4);
 }
