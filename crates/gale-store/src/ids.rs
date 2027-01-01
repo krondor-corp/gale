@@ -167,6 +167,29 @@ impl fmt::Display for SimDrawId {
     }
 }
 
+/// Internal integer primary key for a hiring-history event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct HistEventId(i64);
+
+impl HistEventId {
+    pub const fn new(raw: i64) -> Self {
+        Self(raw)
+    }
+
+    /* Getters */
+
+    pub const fn as_i64(self) -> i64 {
+        self.0
+    }
+}
+
+impl fmt::Display for HistEventId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 /// Monotonically increasing write-batch revision number.
 ///
 /// `Revision::ZERO` represents an empty store before any write batch.

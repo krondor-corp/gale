@@ -22,6 +22,8 @@ crate::command_enum! {
     (Embed, ops::Embed),
     /// Inspect the trait knowledge graph.
     #[command(subcommand)] (Graph, ops::Graph),
+    /// Load and check dated hiring-history events.
+    #[command(subcommand)] (History, ops::History),
     /// Ingest nodes, edges and attributes from a JSONL file.
     (Ingest, ops::Ingest),
     /// Generate deterministic mock data.

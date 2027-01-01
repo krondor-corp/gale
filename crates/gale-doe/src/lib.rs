@@ -2,8 +2,8 @@
 //!
 //! Models NYSED certificates and extensions, NYC DOE license areas, schools,
 //! vacancies, typed preference traits, data-driven hard eligibility rules
-//! (`data/doe/license_rules.csv`), and the DOE graph schema validator for
-//! `gale-store`.
+//! (`data/doe/license_rules.csv`), the DOE graph schema validator for
+//! `gale-store`, and what gaps in hiring history rule out.
 
 pub mod applicant;
 pub mod credentials;
@@ -11,6 +11,7 @@ pub mod data;
 pub mod eligibility;
 pub mod employer;
 pub mod grade;
+pub mod history;
 pub mod ids;
 pub mod preferences;
 pub mod schema;
@@ -28,6 +29,7 @@ pub use employer::{
     DateWindow, DateWindowError, InstructionalSetting, SchoolProfile, SchoolType, Vacancy,
 };
 pub use grade::{Grade, GradeParseError, GradeSpan};
+pub use history::HistoryGap;
 pub use ids::{ApplicantId, CertificateCode, DistrictNumber, IdError, SchoolDbn, VacancyId};
 pub use preferences::{ApplicantPreference, PreferenceError, SchoolPreference, WeightedTrait};
 pub use schema::{DoeAttrKey, DoeNodeKind, DoeRelation, DoeSchema};

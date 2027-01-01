@@ -147,6 +147,32 @@ CREATE TABLE IF NOT EXISTS sim_draw (
 );
 "#,
     },
+    Migration {
+        version: 3,
+        name: "0003_hist_event",
+        sql: r#"
+CREATE TABLE IF NOT EXISTS hist_event (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    external_id       TEXT    NOT NULL UNIQUE,
+    kind              TEXT    NOT NULL
+                      CHECK (kind IN ('vacancy_open', 'vacancy_close', 'application', 'offer',
+                                      'offer_response', 'hire', 'transfer', 'exit')),
+    occurred_at       TEXT    NOT NULL,
+    teacher_id        INTEGER REFERENCES nodes(id),
+    school_id         INTEGER REFERENCES nodes(id),
+    vacancy_ref       TEXT,
+    outcome           TEXT,
+    payload_json      TEXT,
+    source            TEXT    NOT NULL,
+    created_revision  INTEGER NOT NULL REFERENCES revisions(revision)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hist_event_occurred_at
+    ON hist_event(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_hist_event_teacher_occurred_at
+    ON hist_event(teacher_id, occurred_at);
+"#,
+    },
 ];
 
 /// Apply any unapplied migrations in ascending version order.
@@ -209,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn a_v1_database_with_alice_upgrades_to_v2_and_keeps_alice() {
+    fn a_v1_database_with_alice_upgrades_to_the_latest_schema_and_keeps_alice() {
         // A database last opened by a v1 gale: only the trait graph schema,
         // with Alice and her years of experience in it.
         let dir = tempfile::tempdir().unwrap();
@@ -239,8 +265,8 @@ mod tests {
         // A newer gale opens it and runs its migrations.
         run(&mut conn).unwrap();
 
-        // The sim tables now exist, and the schema is at version 2.
-        assert_eq!(current_version(&conn).unwrap(), 2);
+        // The sim tables now exist, and the schema is at the latest version.
+        assert_eq!(current_version(&conn).unwrap(), 3);
         let tables = table_names(&conn);
         for table in ["sim_policy", "sim_run", "sim_result", "sim_draw"] {
             assert!(tables.contains(&table.to_string()), "missing {table}");
@@ -260,6 +286,75 @@ mod tests {
 
         // Running the migrations again changes nothing.
         run(&mut conn).unwrap();
+        assert_eq!(current_version(&conn).unwrap(), 3);
+    }
+
+    #[test]
+    fn a_v2_database_with_a_stored_policy_upgrades_to_v3_and_gains_hist_event() {
+        // A database last opened by a v2 gale: the trait graph and sim
+        // tables, with Alice, P.S. 11 and the HTS bonus policy in it.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("gale.db");
+        let mut conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version    INTEGER PRIMARY KEY,
+                 name       TEXT    NOT NULL,
+                 applied_at TEXT    NOT NULL
+             );",
+        )
+        .unwrap();
+        apply(&mut conn, &MIGRATIONS[0]).unwrap();
+        apply(&mut conn, &MIGRATIONS[1]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO revisions (created_at, source, summary)
+                 VALUES ('2026-04-01T09:00:00.000000000Z', 'seed', 'roster');
+             INSERT INTO nodes (kind, external_id, label, created_at, created_revision)
+                 VALUES ('applicant', 'alice', 'Alice Rivera', '2026-04-01T09:00:00.000000000Z', 1),
+                        ('employer', 'ps-11', 'P.S. 11', '2026-04-01T09:00:00.000000000Z', 1);
+             INSERT INTO sim_policy (name, toml, sha256, created_revision)
+                 VALUES ('hts-bonus', 'hts_bonus = 1.5', 'c0ffee', 1);",
+        )
+        .unwrap();
         assert_eq!(current_version(&conn).unwrap(), 2);
+        assert!(!table_names(&conn).contains(&"hist_event".to_string()));
+
+        // A newer gale opens it and runs its migrations.
+        run(&mut conn).unwrap();
+        assert_eq!(current_version(&conn).unwrap(), 3);
+        assert!(table_names(&conn).contains(&"hist_event".to_string()));
+
+        // The policy and nodes are untouched.
+        let policy: String = conn
+            .query_row(
+                "SELECT name FROM sim_policy WHERE sha256 = 'c0ffee'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(policy, "hts-bonus");
+
+        // Alice's hire at P.S. 11 can be recorded against the existing nodes.
+        conn.execute(
+            "INSERT INTO hist_event (external_id, kind, occurred_at, teacher_id, school_id,
+                                     source, created_revision)
+             VALUES ('ev-1', 'hire', '2024-04-05T00:00:00.000000000Z', 1, 2, 'doe:hires.jsonl', 1)",
+            [],
+        )
+        .unwrap();
+
+        // The kind CHECK rejects a kind outside the vocabulary.
+        let err = conn
+            .execute(
+                "INSERT INTO hist_event (external_id, kind, occurred_at, source, created_revision)
+                 VALUES ('ev-2', 'promotion', '2024-04-05T00:00:00.000000000Z', 'doe:x', 1)",
+                [],
+            )
+            .unwrap_err();
+        assert!(err.to_string().contains("CHECK constraint failed"));
+
+        // Running the migrations again changes nothing.
+        run(&mut conn).unwrap();
+        assert_eq!(current_version(&conn).unwrap(), 3);
     }
 }
