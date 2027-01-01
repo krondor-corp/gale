@@ -38,7 +38,7 @@ fn alice_asks_for_help_and_sees_every_command() {
     assert!(out.status.success());
     let help = stdout(&out);
     for needle in [
-        "version", "db", "ingest", "trait", "graph", "embed", "similar", "--plain",
+        "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -535,6 +535,80 @@ fn alice_embeds_free_text_traits_queries_similar_vacancies_and_re_embeds_on_chan
     let out = gale(home.path(), &["graph", "show", "alice", "--plain"]);
     let view = parse_json(&out);
     assert_eq!(view["node"]["external_id"], "alice");
+}
+
+#[test]
+fn alice_seeds_a_world_twice_gets_the_same_bytes_and_ingests_it_under_schema_doe() {
+    let home = tempfile::tempdir().unwrap();
+    let first = home.path().join("world-a");
+    let second = home.path().join("world-b");
+    let seed = |out: &Path| {
+        let out = out.to_str().unwrap().to_string();
+        gale(
+            home.path(),
+            &[
+                "seed",
+                "world",
+                "--seed",
+                "1",
+                "--applicants",
+                "50",
+                "--out",
+                &out,
+                "--plain",
+            ],
+        )
+    };
+
+    // `--plain` reports the manifest: counts, data hashes and every file.
+    let json = parse_json(&seed(&first));
+    assert_eq!(json["seed"], 1);
+    assert_eq!(json["asof"], "2026-06-01");
+    assert_eq!(json["counts"]["applicants"], 50);
+    for name in [
+        "applicants.jsonl",
+        "schools.jsonl",
+        "vacancies.jsonl",
+        "truth.json",
+    ] {
+        assert!(json["files"][name]["sha256"].is_string(), "{name} missing");
+    }
+    assert!(json["data"]["data/seed/dist.toml"].is_string());
+
+    // A second run writes identical bytes.
+    parse_json(&seed(&second));
+    for name in [
+        "applicants.jsonl",
+        "schools.jsonl",
+        "vacancies.jsonl",
+        "truth.json",
+        "manifest.json",
+    ] {
+        let a = std::fs::read(first.join(name)).unwrap();
+        let b = std::fs::read(second.join(name)).unwrap();
+        assert_eq!(a, b, "{name} differs between runs");
+    }
+
+    // Every file goes straight into `gale ingest --schema doe`.
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+    for name in ["schools.jsonl", "vacancies.jsonl", "applicants.jsonl"] {
+        let file = first.join(name);
+        let out = gale(
+            home.path(),
+            &[
+                "ingest",
+                file.to_str().unwrap(),
+                "--schema",
+                "doe",
+                "--plain",
+            ],
+        );
+        assert_eq!(parse_json(&out)["changed"], true, "{name}");
+    }
+
+    // The first applicant has a template statement for the semantic layer.
+    let out = gale(home.path(), &["graph", "show", "app:00001", "--plain"]);
+    assert!(stdout(&out).contains("applicant_statement"));
 }
 
 #[test]

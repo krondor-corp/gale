@@ -29,14 +29,15 @@ crates/
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
 ├── gale-semantic/ # Semantic embeddings (`sqlite-vec`), embedders, semantic + graph similarity
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
-└── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
+├── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
+└── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`)
 
-data/              # Vendored NYC school skeleton & NYSED certificate titles (+ SOURCES.md)
+data/              # Vendored NYC school skeleton & NYSED certificate titles (+ SOURCES.md), seed distributions
 scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`. `gale-seed` generates deterministic mock worlds: schools sampled from the skeleton (with coordinates, enrolment and Economic Need Index), vacancies weighted toward SWD, bilingual and STEM, applicants drawn from `data/seed/dist.toml`, and template statements. One ChaCha8 stream per purpose seeded from `(seed, name)`, sequential ids, sorted output and dates from `--asof` make the output byte-identical per seed; a committed hash test guards it. It also writes `truth.json`, the planted utility coefficients, whose feature names are defined in `gale_seed::features`.
 
 ## CLI
 
@@ -48,6 +49,7 @@ docs/              # Contributor/agent documentation
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
 - `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
 - `gale similar <node> [--kind vacancy] [-k 10]` — find similar nodes by semantic embeddings and shared typed graph neighbors
+- `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` — write a deterministic mock NYC hiring world (`applicants.jsonl`, `schools.jsonl`, `vacancies.jsonl`, `truth.json`, `manifest.json`)
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation

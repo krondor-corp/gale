@@ -192,6 +192,34 @@ and rolls back the entire batch.
 
 ---
 
+## Mock Worlds (`gale seed world`)
+
+`gale-seed` writes worlds in this vocabulary. External ids are `app:00042`,
+`sch:<dbn>`, `vac:<dbn>:<nnn>`, and for shared nodes `cert:<code>`,
+`ext:7093`, `lic:<license_area>`, `dist:<nn>`, `boro:<M|X|K|Q|R>`,
+`lang:<es|zh>`, `band:<grade band>` and `subj:<subject>`. Modeling choices:
+
+- **Pathways:** `new_hire` → `status: new_hire`; `current_doe` →
+  `current_doe` with `principal_release: true` (an administrative transfer);
+  `omt_seeking` → `current_doe` with `principal_release: false` (Open Market
+  window); `excessed_atr` → `excessed_atr` with its `former_school`. Current
+  and OMT teachers are `employed_at` a school of their level.
+- **Licenses:** every applicant `holds_license` the license area each
+  certificate leads to (`{"appointed": true}` unless a new hire).
+- **ICT seats:** an ICT class posts two vacancies at the school, the content
+  co-teacher (e.g. `math_7_12`, setting `ict`) and the SWD co-teacher
+  (`swd_7_12`, setting `ict`), so a content or an SWD certificate each get
+  an ICT seat.
+- **Bilingual seats** require `ext:7093` and the language; only applicants
+  who speak a language hold the extension.
+- **Grade spans:** elementary vacancies are grades `1-5` (Childhood 1–6
+  does not cover K), middle `6-8`, high `9-12`.
+- **Hard to staff:** a school with an Economic Need Index of at least 0.85.
+- **Free text:** `applicant_statement`, `school_need` and
+  `vacancy_description` come from sentence templates, not a language model.
+
+---
+
 ## Sources
 
 1. **NYSED Office of Teaching Initiatives — Certificate Titles, Codes, and Types:**
