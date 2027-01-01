@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::database::Database;
 use crate::error::StoreError;
 use crate::ids::{AttrId, AttrKey, NodeId, Revision};
+use crate::models::known_at::{self, KnownAt};
 use crate::time::{format_timestamp, parse_timestamp};
 
 /// A time-versioned scalar attribute attached to a node.
@@ -72,6 +73,31 @@ impl Attr {
                     out.push(row??);
                 }
             }
+        }
+        Ok(out)
+    }
+
+    /// All attributes known at `revision` to be active at `valid_ts`, ordered by `id`.
+    ///
+    /// Same bitemporal semantics as [`crate::Edge::list_known_at`].
+    pub fn list_known_at(
+        valid_ts: DateTime<Utc>,
+        revision: Revision,
+        db: &Database,
+    ) -> Result<Vec<Self>, StoreError> {
+        let known = KnownAt::new(valid_ts, revision);
+        let mut stmt = db.conn().prepare(&format!(
+            "SELECT id, node_id, key, value, source,
+                    valid_from, valid_to, created_revision, closed_revision
+             FROM attrs
+             WHERE {}
+             ORDER BY id ASC",
+            known_at::predicate("")
+        ))?;
+        let rows = stmt.query_map(&known.params()[..], row_to_attr)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
         }
         Ok(out)
     }

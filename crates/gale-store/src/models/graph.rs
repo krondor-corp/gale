@@ -40,6 +40,28 @@ impl GraphSnapshot {
             attrs,
         })
     }
+
+    /// Materialize the graph the store knew at `revision` to be valid at `valid_ts`.
+    ///
+    /// Unlike [`GraphSnapshot::at`], which filters on valid time only, this
+    /// hides rows written after `revision` (such as a back-dated correction
+    /// ingested later) and ignores closes recorded after `revision`, so a
+    /// back-test "as of revision R" cannot see the future. Reading at the
+    /// latest revision gives the same nodes, edges and attrs as
+    /// [`GraphSnapshot::at`].
+    pub fn known_at(
+        valid_ts: DateTime<Utc>,
+        revision: Revision,
+        db: &Database,
+    ) -> Result<Self, StoreError> {
+        Ok(Self {
+            as_of: Some(valid_ts),
+            revision,
+            nodes: Node::list_known_at(valid_ts, revision, db)?,
+            edges: Edge::list_known_at(valid_ts, revision, db)?,
+            attrs: Attr::list_known_at(valid_ts, revision, db)?,
+        })
+    }
 }
 
 /// A single node together with its attributes and incoming/outgoing edges as of a timestamp.
