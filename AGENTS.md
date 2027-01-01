@@ -31,8 +31,8 @@ crates/
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 └── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
 
-data/              # Vendored NYC school skeleton & NYSED certificate titles (+ SOURCES.md)
-scripts/           # Utility scripts (`refresh-data.py`)
+data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md)
+scripts/           # Utility scripts (`refresh-data.py`, `nysed_staff.py`; refresh needs `mdb-export` from mdbtools)
 docs/              # Contributor/agent documentation
 ```
 
