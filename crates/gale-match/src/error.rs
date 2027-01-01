@@ -4,7 +4,8 @@ use std::path::PathBuf;
 
 use gale_engine::EngineError;
 use gale_semantic::SemanticError;
-use gale_store::{Revision, StoreError};
+use gale_sim::SimError;
+use gale_store::{Revision, SimRunId, StoreError};
 use thiserror::Error;
 
 use crate::run::RunId;
@@ -41,6 +42,33 @@ pub enum MatchError {
 
     #[error("`{participant}` is neither an applicant nor a vacancy in run {run}")]
     NotInRun { run: RunId, participant: String },
+
+    #[error("sim run {0} not found")]
+    SimRunNotFound(SimRunId),
+
+    #[error(
+        "policy `{policy}` and baseline `{baseline}` score pairs differently; \
+         they may differ only in `[sim] hts_bonus` and `[school] excessed_priority`"
+    )]
+    SimWorldsDiffer { policy: String, baseline: String },
+
+    #[error(
+        "sim run {run} cannot be replayed: its world hashed {stored}, the graph now gives {now}"
+    )]
+    SimWorldChanged {
+        run: SimRunId,
+        stored: String,
+        now: String,
+    },
+
+    #[error("replay of sim run {run} differs from the stored run: {}", differences.join("; "))]
+    ReplayMismatch {
+        run: SimRunId,
+        differences: Vec<String>,
+    },
+
+    #[error(transparent)]
+    Sim(#[from] SimError),
 
     #[error("corrupt match run data: {0}")]
     Corrupt(String),

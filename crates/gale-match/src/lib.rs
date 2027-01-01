@@ -23,6 +23,7 @@ mod pin;
 mod policy;
 mod run;
 mod signals;
+pub mod sim;
 mod summary;
 
 pub use build::{BuildOptions, Preferences, Ranked, Score, DEFAULT_LIST_LEN};

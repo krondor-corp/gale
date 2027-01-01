@@ -20,6 +20,7 @@ chrono = { workspace = true }
 gale-doe = { path = "../gale-doe" }
 gale-engine = { path = "../gale-engine" }
 gale-semantic = { path = "../gale-semantic" }
+gale-sim = { path = "../gale-sim" }
 gale-store = { path = "../gale-store" }
 rusqlite = { workspace = true }
 serde = { workspace = true }
