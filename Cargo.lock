@@ -950,6 +950,7 @@ dependencies = [
  "rand 0.10.5",
  "rand_chacha 0.10.1",
  "rayon",
+ "serde_json",
  "thiserror 1.0.69",
 ]
 

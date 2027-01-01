@@ -37,7 +37,7 @@ gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings
 | `gale-cli` | The `gale` binary |
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
-| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics |
+| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; conditional logit preference estimator |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
@@ -54,6 +54,7 @@ gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
 | `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` |
+| `make ref-fixtures` | Regenerate the statsmodels conditional-logit test fixture (dev-only; needs [uv](https://docs.astral.sh/uv/)) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
 | `make site` / `make site-serve` / `make site-check` | Build the site into `site/dist` / serve it / check the wasm build against the native fixture |
