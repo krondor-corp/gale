@@ -50,6 +50,10 @@ build: ## Build all Rust packages (ARGS=--release for an optimized build)
 test: ## Run all tests
 	cargo test --workspace $(CARGO_FEATURES)
 
+.PHONY: bench
+bench: ## Run Criterion benchmarks
+	cargo bench --workspace $(ARGS)
+
 .PHONY: lint
 lint: ## Run clippy linter
 	cargo clippy --workspace --all-targets $(CARGO_FEATURES) -- -D warnings

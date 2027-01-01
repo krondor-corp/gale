@@ -38,6 +38,10 @@ thiserror = "1.0"
 dirs = "5.0"
 tempfile = "3.8"
 
+# Testing & benchmarking
+proptest = "1.5"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unused_must_use = "deny"

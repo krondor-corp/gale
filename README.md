@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. `gale-store` keeps the time-versioned SQLite trait graph and the CLI supports `db init|path`, `ingest`, `trait set|unset|show`, and `graph show`; the domain, engine, and matching commands come next.
+> **Status:** in progress. `gale-store` keeps the time-versioned SQLite trait graph; `gale-engine` implements many-to-one deferred acceptance with stability checks and diffs; the CLI supports `db init|path`, `ingest`, `trait set|unset|show`, and `graph show`. The domain, the semantic layer and the matching commands come next.
 
 ## Install
 
@@ -44,6 +44,7 @@ gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (cu
 | `make help` | List every target |
 | `make build` | `cargo build --workspace` |
 | `make test` | `cargo test --workspace` |
+| `make bench` | `cargo bench --workspace` |
 | `make check` | fmt-check + clippy `-D warnings` + `cargo check` (what CI runs) |
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |

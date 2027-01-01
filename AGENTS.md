@@ -9,6 +9,7 @@ Required tools: cargo (stable), make.
 ```bash
 make check                    # Quality gate: fmt-check + clippy -D warnings + cargo check (CI)
 make test                     # Run all tests
+make bench                    # Run Criterion benchmarks
 make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
@@ -34,7 +35,7 @@ scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest. `gale-doe` holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); the rest of the domain is to come. `gale-engine` is empty for now.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); the rest of the domain is to come.
 
 ## CLI
 
