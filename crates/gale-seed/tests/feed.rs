@@ -75,10 +75,12 @@ fn june_feed() -> (RenderedFeed, Recording) {
     (rendered, matcher)
 }
 
+/// The June feed, the pairs the engine made, and when the matcher ran.
+type June = (RenderedFeed, BTreeSet<(String, String)>, Vec<DateTime<Utc>>);
+
 /// The June feed, made once for every test that reads it.
-fn june() -> &'static (RenderedFeed, BTreeSet<(String, String)>, Vec<DateTime<Utc>>) {
-    static JUNE: OnceLock<(RenderedFeed, BTreeSet<(String, String)>, Vec<DateTime<Utc>>)> =
-        OnceLock::new();
+fn june() -> &'static June {
+    static JUNE: OnceLock<June> = OnceLock::new();
     JUNE.get_or_init(|| {
         let (rendered, m) = june_feed();
         (rendered, m.pairs, m.runs)
