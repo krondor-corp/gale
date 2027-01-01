@@ -37,7 +37,9 @@ fn alice_asks_for_help_and_sees_every_command() {
     let out = gale(home.path(), &["--help"]);
     assert!(out.status.success());
     let help = stdout(&out);
-    for needle in ["version", "db", "ingest", "trait", "graph", "--plain"] {
+    for needle in [
+        "version", "db", "ingest", "trait", "graph", "embed", "similar", "--plain",
+    ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
 }
@@ -359,6 +361,180 @@ fn bob_unsets_a_scalar_attribute_and_bad_trait_flags_fail_cleanly() {
     );
     assert!(!out.status.success());
     assert!(stderr(&out).contains("invalid JSON"));
+}
+
+#[test]
+fn alice_embeds_free_text_traits_queries_similar_vacancies_and_re_embeds_on_change() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+
+    let feed_path = home.path().join("semantic-doe.jsonl");
+    std::fs::write(
+        &feed_path,
+        r#"
+{"type": "node", "kind": "credential", "external_id": "cert-math", "label": "Mathematics 7-12"}
+{"type": "node", "kind": "credential", "external_id": "cert-art", "label": "Visual Arts K-12"}
+{"type": "node", "kind": "applicant", "external_id": "alice", "label": "Alice Rivera"}
+{"type": "node", "kind": "vacancy", "external_id": "vac-math", "label": "Math Teacher (P.S. 11)"}
+{"type": "node", "kind": "vacancy", "external_id": "vac-art", "label": "Studio Art Teacher (P.S. 42)"}
+
+{"type": "edge", "src": "alice", "rel": "holds", "dst": "cert-math", "source": "nysed"}
+{"type": "edge", "src": "vac-math", "rel": "requires", "dst": "cert-math", "source": "doe-hr"}
+{"type": "edge", "src": "vac-art", "rel": "requires", "dst": "cert-art", "source": "doe-hr"}
+
+{"type": "attr", "node": "alice", "key": "years_experience", "value": 5, "source": "doe-hr"}
+{"type": "attr", "node": "alice", "key": "statement", "value": "Bilingual algebra geometry and calculus mathematics teacher for high schools", "source": "portal"}
+{"type": "attr", "node": "vac-math", "key": "description", "value": "Seeking bilingual high school mathematics teacher for algebra geometry and calculus", "source": "doe-hr"}
+{"type": "attr", "node": "vac-art", "key": "description", "value": "Elementary ceramics sculpture watercolor painting and studio art instructor", "source": "doe-hr"}
+"#,
+    )
+    .unwrap();
+    let feed_str = feed_path.to_str().unwrap();
+
+    // 1. Ingest at 09:00 (revision 1).
+    let out = gale(
+        home.path(),
+        &[
+            "ingest",
+            feed_str,
+            "--at",
+            "2026-04-01T09:00:00Z",
+            "--plain",
+        ],
+    );
+    let ingest = parse_json(&out);
+    assert_eq!(ingest["revision"], 1);
+
+    // 2. `gale embed --plain` embeds the 3 free-text attrs (skipping numeric years_experience).
+    let out = gale(home.path(), &["embed", "--plain"]);
+    let emb1 = parse_json(&out);
+    assert_eq!(emb1["scanned"], 3);
+    assert_eq!(emb1["embedded"], 3);
+    assert_eq!(emb1["skipped"], 0);
+    assert_eq!(emb1["dimensions"], 384);
+
+    // Re-running `gale embed` is idempotent.
+    let out = gale(home.path(), &["embed", "--plain"]);
+    let emb_repeat = parse_json(&out);
+    assert_eq!(emb_repeat["embedded"], 0);
+    assert_eq!(emb_repeat["skipped"], 3);
+
+    // 3. `gale similar alice --kind vacancy -k 2 --plain` ranks vac-math #1 with both semantic & graph scores.
+    let out = gale(
+        home.path(),
+        &[
+            "similar", "alice", "--kind", "vacancy", "-k", "2", "--rel", "holds", "--rel",
+            "requires", "--plain",
+        ],
+    );
+    let sim1 = parse_json(&out);
+    assert_eq!(sim1["query"]["external_id"], "alice");
+    assert_eq!(sim1["matches"].as_array().unwrap().len(), 2);
+    assert_eq!(sim1["matches"][0]["node"]["external_id"], "vac-math");
+    assert_eq!(sim1["matches"][0]["score"]["graph"], 1.0);
+    assert_eq!(
+        sim1["matches"][0]["score"]["shared_neighbors"][0],
+        "cert-math"
+    );
+    assert!(sim1["matches"][0]["score"]["semantic"].as_f64().unwrap() > 0.5);
+
+    // Pretty output renders cleanly too.
+    let out = gale(
+        home.path(),
+        &["similar", "alice", "--kind", "vacancy", "-k", "1"],
+    );
+    assert!(out.status.success());
+    let pretty = stdout(&out);
+    assert!(pretty.contains("vac-math"));
+    assert!(pretty.contains("score:"));
+
+    // 4. At 11:00 (revision 2), Alice pivots her statement and credential to studio art.
+    assert!(gale(
+        home.path(),
+        &[
+            "trait",
+            "set",
+            "alice",
+            "statement",
+            "--value",
+            "\"Elementary ceramics sculpture watercolor painting and studio art instructor\"",
+            "--at",
+            "2026-04-01T11:00:00Z",
+        ],
+    )
+    .status
+    .success());
+    assert!(gale(
+        home.path(),
+        &[
+            "trait",
+            "unset",
+            "alice",
+            "holds",
+            "cert-math",
+            "--at",
+            "2026-04-01T11:00:00Z",
+        ],
+    )
+    .status
+    .success());
+    assert!(gale(
+        home.path(),
+        &[
+            "trait",
+            "set",
+            "alice",
+            "holds",
+            "cert-art",
+            "--at",
+            "2026-04-01T11:00:00Z",
+        ],
+    )
+    .status
+    .success());
+
+    // 5. `gale embed --since 1 --plain` embeds only Alice's new statement.
+    let out = gale(home.path(), &["embed", "--since", "1", "--plain"]);
+    let emb2 = parse_json(&out);
+    assert_eq!(emb2["scanned"], 1);
+    assert_eq!(emb2["embedded"], 1);
+
+    // Current `gale similar` now ranks vac-art #1.
+    let out = gale(
+        home.path(),
+        &[
+            "similar", "alice", "--kind", "vacancy", "-k", "2", "--plain",
+        ],
+    );
+    let sim_now = parse_json(&out);
+    assert_eq!(sim_now["matches"][0]["node"]["external_id"], "vac-art");
+
+    // Historical `gale similar --as-of 2026-04-01T10:00:00Z` still uses Alice's old rev-1 vector and ranks vac-math #1.
+    let out = gale(
+        home.path(),
+        &[
+            "similar",
+            "alice",
+            "--kind",
+            "vacancy",
+            "-k",
+            "2",
+            "--as-of",
+            "2026-04-01T10:00:00Z",
+            "--plain",
+        ],
+    );
+    let sim_past = parse_json(&out);
+    assert_eq!(sim_past["matches"][0]["node"]["external_id"], "vac-math");
+
+    // `--all` and `--since` are mutually exclusive.
+    let out = gale(home.path(), &["embed", "--all", "--since", "1"]);
+    assert!(!out.status.success());
+
+    // `gale graph show alice` continues to work on the same SQLite database after vec0 tables exist.
+    let out = gale(home.path(), &["graph", "show", "alice", "--plain"]);
+    let view = parse_json(&out);
+    assert_eq!(view["node"]["external_id"], "alice");
 }
 
 #[test]

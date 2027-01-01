@@ -882,6 +882,7 @@ dependencies = [
  "chrono",
  "clap",
  "dirs 5.0.1",
+ "gale-semantic",
  "gale-store",
  "owo-colors",
  "serde",
