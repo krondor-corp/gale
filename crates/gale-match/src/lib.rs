@@ -30,7 +30,7 @@ pub use diff::{diff_runs, Cause, CauseLink, Move, MoveKind, RunDiff, TraitChange
 pub use error::MatchError;
 pub use explain::{explain, Explanation, Ineligible, Proposal, ProposalOutcome};
 pub use pin::{AsOf, Pin};
-pub use policy::{ApplicantWeights, ExcessedPriority, MatchPolicy, SchoolWeights};
+pub use policy::{ApplicantWeights, ExcessedPriority, MatchPolicy, SchoolWeights, Tiebreak};
 pub use run::{
     migrate, proposer_str, run_match, BlockingPairRef, EventKind, ListEntry, MatchRequest,
     MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,
