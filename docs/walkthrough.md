@@ -101,7 +101,9 @@ need index and whether it is their current school; schools weigh their
 stated preferences, experience, excessed status, the bilingual extension and
 the license match. Both add graph (Jaccard) and embedding similarity.
 Excessed teachers are ranked above everyone else (`excessed_priority =
-"first"`). The weights and their meaning are in
+"first"`), and a school breaks an exact tie by seniority in the vacancy's
+license area before the lottery (`tiebreak = "seniority"`). The weights
+and their meaning are in
 [`crates/gale-match/policy/doe.toml`](../crates/gale-match/policy/doe.toml);
 copy it to `$GALE_HOME/gale.toml`, or pass `--policy <file>`, to change any
 of them. `--seed` changes only the lottery that breaks exact score ties.
