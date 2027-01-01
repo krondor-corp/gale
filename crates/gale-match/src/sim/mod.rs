@@ -18,14 +18,16 @@
 //! simulation knobs (`[sim] hts_bonus`, `[school] excessed_priority`).
 
 mod policy;
+mod replay;
 mod report;
+mod store;
 mod world;
 
 use chrono::{DateTime, Utc};
 use gale_doe::{Market, MarketIssue};
 use gale_semantic::{Embedder, SemanticStore};
-use gale_sim::{ComparisonSummary, MonteCarlo, Run, RunKey, WelfareWeights, World};
-use gale_store::{NewSimRun, SimDraw, SimPolicy, SimResult, SimRun, SimRunId, SimRunKind};
+use gale_sim::{ComparisonSummary, MonteCarlo, Run, WelfareWeights, World};
+use gale_store::SimRunId;
 use serde::Serialize;
 
 use crate::error::MatchError;
@@ -33,10 +35,11 @@ use crate::pin::{AsOf, Pin};
 use crate::signals::Signals;
 
 pub use policy::{SimKnobs, SimPolicyFile};
+pub use replay::{replay_sim, ReplayCheck};
 pub use report::{BaselineReport, PolicyRef, SimReport};
 pub use world::world_of;
 
-use report::{draw_rows, summary_of, Params};
+use store::{params_of, save, Stored};
 
 /// What to simulate.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,13 +64,6 @@ pub struct SimOutcome {
     #[serde(flatten)]
     pub report: SimReport,
     pub issues: Vec<MarketIssue>,
-}
-
-/// What a replay checked: every stored result and kept draw, bit for bit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ReplayCheck {
-    pub results: usize,
-    pub draws: usize,
 }
 
 /// Simulate `request` on `store`'s graph, and store the run if asked; `now`
@@ -104,121 +100,16 @@ pub fn show_sim(store: &SemanticStore, id: SimRunId) -> Result<SimReport, MatchE
     Ok(Stored::load(store, id)?.report)
 }
 
-/// Rerun stored run `id` from its pin, policies, seed and draws on `jobs`
-/// threads, and check that every result (and kept draw) is bit-for-bit the
-/// stored one. Returns the stored report and what was compared.
-pub fn replay_sim(
-    store: &SemanticStore,
-    embedder: &dyn Embedder,
-    id: SimRunId,
-    jobs: usize,
-) -> Result<(SimReport, ReplayCheck), MatchError> {
-    let stored = Stored::load(store, id)?;
-    let request = SimRequest {
-        as_of: AsOf::Revision(stored.run.as_of_revision),
-        policy: stored.policy.clone(),
-        baseline: stored.baseline.clone(),
-        seed: stored.run.seed,
-        draws: stored.run.draws,
-        jobs,
-        welfare_weights: stored.params.weights(),
-        keep_draws: stored.params.keep_draws,
-        save: false,
-    };
-    let pin = Pin {
-        revision: stored.run.as_of_revision,
-        valid_ts: stored.run.as_of,
-    };
-    let (world, _) = load_world(store, embedder, &pin, &request)?;
-    let world_hash = gale_sim::world_hash(&world);
-    if world_hash != stored.run.world_hash {
-        return Err(MatchError::SimWorldChanged {
-            run: id,
-            stored: stored.run.world_hash.clone(),
-            now: world_hash,
-        });
-    }
-    let simulated = simulate(&world, &runner_of(&request), &request)?;
-    let fresh = report_of(&world, &pin, &request, &simulated);
-
-    let mut differences = Vec::new();
-    if fresh.key.engine_version != stored.run.engine_version {
-        differences.push(format!(
-            "engine version: stored {}, now {}",
-            stored.run.engine_version, fresh.key.engine_version
-        ));
-    }
-    let rows = fresh.rows();
-    let stored_rows = SimResult::list_for_run(id, store.db())?;
-    if rows.len() != stored_rows.len() {
-        differences.push(format!(
-            "results: stored {}, now {}",
-            stored_rows.len(),
-            rows.len()
-        ));
-    }
-    for (new, old) in rows.iter().zip(&stored_rows) {
-        let bits = |x: Option<f64>| x.map(f64::to_bits);
-        let same = new.matching == old.matching
-            && new.metric == old.metric
-            && new.mean.to_bits() == old.mean.to_bits()
-            && bits(new.lo) == bits(old.lo)
-            && bits(new.hi) == bits(old.hi);
-        if !same {
-            differences.push(format!(
-                "{} {}: stored {}, now {}",
-                old.matching, old.metric, old.mean, new.mean
-            ));
-        }
-    }
-    let draws: Vec<_> = simulated
-        .policy
-        .draws
-        .iter()
-        .flatten()
-        .flat_map(|d| draw_rows(d).into_iter().map(move |(m, a)| (d.draw, m, a)))
-        .collect();
-    let stored_draws = SimDraw::list_for_run(id, store.db())?;
-    if draws.len() != stored_draws.len() {
-        differences.push(format!(
-            "kept draws: stored {}, now {}",
-            stored_draws.len(),
-            draws.len()
-        ));
-    }
-    for ((draw, matching, assignments), old) in draws.iter().zip(&stored_draws) {
-        if (*draw, *matching, assignments) != (old.draw, old.matching, &old.assignments) {
-            differences.push(format!(
-                "draw {} {}: assignments differ",
-                old.draw, old.matching
-            ));
-        }
-    }
-    if !differences.is_empty() {
-        return Err(MatchError::ReplayMismatch {
-            run: id,
-            differences,
-        });
-    }
-    Ok((
-        stored.report,
-        ReplayCheck {
-            results: stored_rows.len(),
-            draws: stored_draws.len(),
-        },
-    ))
-}
-
 /// The policy's run, and the baseline's on the same draws with the
 /// per-draw difference, if there was a baseline.
-struct Simulated {
-    policy: Run,
-    baseline: Option<(Run, ComparisonSummary)>,
+pub(super) struct Simulated {
+    pub policy: Run,
+    pub baseline: Option<(Run, ComparisonSummary)>,
 }
 
 /// The world at `pin` under the request's policy, checked against the
 /// baseline's, and the market it came from.
-fn load_world(
+pub(super) fn load_world(
     store: &SemanticStore,
     embedder: &dyn Embedder,
     pin: &Pin,
@@ -242,7 +133,7 @@ fn load_world(
     Ok((world, market))
 }
 
-fn runner_of(request: &SimRequest) -> MonteCarlo {
+pub(super) fn runner_of(request: &SimRequest) -> MonteCarlo {
     MonteCarlo {
         jobs: request.jobs,
         welfare_weights: request.welfare_weights,
@@ -251,7 +142,7 @@ fn runner_of(request: &SimRequest) -> MonteCarlo {
     }
 }
 
-fn simulate(
+pub(super) fn simulate(
     world: &World,
     runner: &MonteCarlo,
     request: &SimRequest,
@@ -272,7 +163,12 @@ fn simulate(
     })
 }
 
-fn report_of(world: &World, pin: &Pin, request: &SimRequest, simulated: &Simulated) -> SimReport {
+pub(super) fn report_of(
+    world: &World,
+    pin: &Pin,
+    request: &SimRequest,
+    simulated: &Simulated,
+) -> SimReport {
     let run = &simulated.policy;
     let unsaved = |p: &SimPolicyFile| PolicyRef {
         name: p.name().to_string(),
@@ -299,139 +195,6 @@ fn report_of(world: &World, pin: &Pin, request: &SimRequest, simulated: &Simulat
         key: run.key.clone(),
         summary: run.summary.clone(),
         baseline,
-    }
-}
-
-fn params_of(report: &SimReport, embedder: &dyn Embedder) -> Params {
-    let weights = report.key.welfare_weights;
-    Params {
-        policy_id: report.key.policy_id.clone(),
-        baseline_policy_id: report.baseline.as_ref().map(|b| b.policy_id.clone()),
-        welfare_max: report.key.welfare_max,
-        welfare_weights: [weights.applicant, weights.school],
-        keep_draws: report.keep_draws,
-        teachers: report.teachers,
-        vacancies: report.vacancies,
-        seats: report.seats,
-        embedder: embedder.model_name().to_string(),
-    }
-}
-
-fn save(
-    store: &mut SemanticStore,
-    request: &SimRequest,
-    report: &SimReport,
-    params: &Params,
-    simulated: &Simulated,
-    now: DateTime<Utc>,
-) -> Result<SimRun, MatchError> {
-    let db = store.db_mut();
-    let policy = SimPolicy::insert(request.policy.name(), &request.policy.toml, db)?;
-    let baseline = request
-        .baseline
-        .as_ref()
-        .map(|b| SimPolicy::insert(b.name(), &b.toml, db))
-        .transpose()?;
-    let run = SimRun::insert(
-        NewSimRun {
-            kind: SimRunKind::Run,
-            policy_id: policy.id,
-            baseline_policy_id: baseline.map(|b| b.id),
-            as_of: report.as_of,
-            as_of_revision: report.as_of_revision,
-            seed: report.key.seed,
-            draws: report.key.draws,
-            params: serde_json::to_value(params)?,
-            world_hash: report.key.world_hash.clone(),
-            engine_version: report.key.engine_version.clone(),
-            created_at: now,
-        },
-        db,
-    )?;
-    SimResult::insert(run.id, &report.rows(), db)?;
-    if let Some(draws) = &simulated.policy.draws {
-        let tx = db.conn().unchecked_transaction()?;
-        for draw in draws {
-            for (matching, assignments) in draw_rows(draw) {
-                SimDraw::insert(run.id, draw.draw, matching, &assignments, db)?;
-            }
-        }
-        tx.commit()?;
-    }
-    Ok(run)
-}
-
-/// A stored run, its policies and parameters, and the report they make.
-struct Stored {
-    run: SimRun,
-    policy: SimPolicyFile,
-    baseline: Option<SimPolicyFile>,
-    params: Params,
-    report: SimReport,
-}
-
-impl Stored {
-    fn load(store: &SemanticStore, id: SimRunId) -> Result<Self, MatchError> {
-        let db = store.db();
-        let run = SimRun::get(id, db)?.ok_or(MatchError::SimRunNotFound(id))?;
-        let params: Params = serde_json::from_value(run.params.clone())?;
-        let policy_row = |pid| {
-            SimPolicy::get(pid, db)?
-                .ok_or_else(|| MatchError::Corrupt(format!("sim run {id}: no policy {pid}")))
-        };
-        let policy_stored = policy_row(run.policy_id)?;
-        let baseline_stored = run.baseline_policy_id.map(policy_row).transpose()?;
-        let rows = SimResult::list_for_run(id, db)?;
-        let summary = summary_of("", &rows)?
-            .ok_or_else(|| MatchError::Corrupt(format!("sim run {id} has no results")))?;
-        let baseline_report = match (&baseline_stored, &params.baseline_policy_id) {
-            (Some(b), Some(policy_id)) => {
-                let missing = || MatchError::Corrupt(format!("sim run {id}: no baseline results"));
-                Some(BaselineReport {
-                    policy: PolicyRef {
-                        name: b.name.clone(),
-                        id: Some(b.id),
-                    },
-                    policy_id: policy_id.clone(),
-                    summary: summary_of("baseline.", &rows)?.ok_or_else(missing)?,
-                    delta: summary_of("delta.", &rows)?.ok_or_else(missing)?,
-                })
-            }
-            _ => None,
-        };
-        let report = SimReport {
-            run: Some(run.id),
-            policy: PolicyRef {
-                name: policy_stored.name.clone(),
-                id: Some(policy_stored.id),
-            },
-            as_of: run.as_of,
-            as_of_revision: run.as_of_revision,
-            teachers: params.teachers,
-            vacancies: params.vacancies,
-            seats: params.seats,
-            keep_draws: params.keep_draws,
-            key: RunKey {
-                world_hash: run.world_hash.clone(),
-                policy_id: params.policy_id.clone(),
-                seed: run.seed,
-                draws: run.draws,
-                welfare_max: params.welfare_max,
-                welfare_weights: params.weights(),
-                engine_version: run.engine_version.clone(),
-            },
-            summary,
-            baseline: baseline_report,
-        };
-        Ok(Self {
-            policy: SimPolicyFile::from_toml(&policy_stored.toml)?,
-            baseline: baseline_stored
-                .map(|b| SimPolicyFile::from_toml(&b.toml))
-                .transpose()?,
-            run,
-            params,
-            report,
-        })
     }
 }
 

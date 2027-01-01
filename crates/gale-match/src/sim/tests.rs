@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use gale_semantic::HashEmbedder;
-use gale_store::{GraphSnapshot, SimDraw, SimMatching};
+use gale_store::{GraphSnapshot, SimDraw, SimMatching, SimResult, SimRun};
 
 use super::*;
 use crate::fixtures;

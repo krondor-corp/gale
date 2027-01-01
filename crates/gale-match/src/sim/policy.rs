@@ -14,6 +14,8 @@
 //! and `[sim] hts_bonus` become the [`gale_sim::Policy`] a draw applies on
 //! top of it. `[sim]` is optional and every key in it has a default.
 
+use std::path::Path;
+
 use gale_sim::{ExcessedPriority as SimPriority, Policy};
 use serde::Deserialize;
 
@@ -75,6 +77,15 @@ impl SimPolicyFile {
             matching: MatchPolicy::from_table(table)?,
             knobs,
         })
+    }
+
+    /// Read a simulation policy file (see [`SimPolicyFile::from_toml`]).
+    pub fn load(path: &Path) -> Result<Self, MatchError> {
+        let text = std::fs::read_to_string(path).map_err(|source| MatchError::PolicyFile {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Self::from_toml(&text)
     }
 
     /* Getters */
