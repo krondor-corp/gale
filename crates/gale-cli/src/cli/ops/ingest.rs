@@ -8,12 +8,23 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use clap::Args;
-use gale_store::{ingest_reader, Database, IngestOptions, IngestReport, StoreError};
+use clap::{Args, ValueEnum};
+use gale_doe::DoeSchema;
+use gale_store::{
+    ingest_reader, ingest_reader_with_validator, Database, IngestOptions, IngestReport, StoreError,
+};
 
 use crate::cli::op::Op;
 use crate::cli::ui;
 use crate::context::store::{open_store, OpenStoreError};
+
+/// Optional domain schema enforced during `gale ingest`.
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IngestSchema {
+    /// NYC DOE teacher hiring vocabulary (`gale-doe`).
+    Doe,
+}
 
 #[derive(Args, Debug, Clone)]
 pub struct Ingest {
@@ -25,11 +36,16 @@ pub struct Ingest {
     /// Effective UTC timestamp for this batch (RFC 3339, defaults to now).
     #[arg(long)]
     pub at: Option<DateTime<Utc>>,
+    /// Validate node kinds, relations, and attributes against a domain schema.
+    #[arg(long, value_enum)]
+    pub schema: Option<IngestSchema>,
 }
 
 #[derive(Debug, serde::Serialize)]
 pub struct IngestOutput {
     pub file: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema: Option<IngestSchema>,
     #[serde(flatten)]
     pub report: IngestReport,
 }
@@ -67,29 +83,49 @@ impl Op for Ingest {
         let report = if self.file == Path::new("-") {
             let stdin = std::io::stdin();
             let lock = stdin.lock();
-            ingest_reader(&mut db, lock, &options)?
+            run_ingest(&mut db, lock, &options, self.schema)?
         } else {
             let file = File::open(&self.file).map_err(|source| IngestError::ReadFile {
                 path: self.file.clone(),
                 source,
             })?;
-            ingest_reader(&mut db, BufReader::new(file), &options)?
+            run_ingest(&mut db, BufReader::new(file), &options, self.schema)?
         };
 
         Ok(IngestOutput {
             file: file_label,
+            schema: self.schema,
             report,
         })
+    }
+}
+
+fn run_ingest<R: std::io::BufRead>(
+    db: &mut Database,
+    reader: R,
+    options: &IngestOptions,
+    schema: Option<IngestSchema>,
+) -> Result<IngestReport, StoreError> {
+    match schema {
+        Some(IngestSchema::Doe) => ingest_reader_with_validator(db, reader, options, &DoeSchema),
+        None => ingest_reader(db, reader, options),
     }
 }
 
 impl fmt::Display for IngestOutput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let r = &self.report;
+        let schema_suffix = match self.schema {
+            Some(IngestSchema::Doe) => ", schema: doe",
+            None => "",
+        };
         let status = if r.changed {
-            ui::ok(format!("ingested (revision {})", r.revision))
+            ui::ok(format!("ingested (revision {}{schema_suffix})", r.revision))
         } else {
-            ui::dim(format!("no changes (revision {})", r.revision))
+            ui::dim(format!(
+                "no changes (revision {}{schema_suffix})",
+                r.revision
+            ))
         };
         writeln!(f, "{status} {}", ui::ident(&self.file))?;
         write!(
