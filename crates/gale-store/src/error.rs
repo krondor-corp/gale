@@ -28,12 +28,6 @@ pub enum StoreError {
         incoming: String,
     },
 
-    #[error(
-        "event `{0}` already exists with different content; events are immutable, \
-         so send a correction as a new event with `payload.supersedes`"
-    )]
-    HistEventConflict(String),
-
     #[error("corrupt timestamp in database: `{raw}`")]
     CorruptTimestamp {
         raw: String,
@@ -46,9 +40,6 @@ pub enum StoreError {
         #[source]
         source: serde_json::Error,
     },
-
-    #[error("corrupt {field} in database: `{raw}`")]
-    CorruptEnum { field: &'static str, raw: String },
 
     #[error("ingest line {line}: {message}")]
     IngestLine { line: usize, message: String },

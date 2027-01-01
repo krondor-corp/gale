@@ -1,7 +1,5 @@
 //! The preference builder on the Brooklyn fixture (see `crate::fixtures`).
 
-use std::collections::HashMap;
-
 use gale_doe::Market;
 use gale_store::GraphSnapshot;
 
@@ -25,11 +23,10 @@ impl Built {
         if !extra.is_empty() {
             fixtures::ingest(&mut store, fixtures::june(1), extra);
         }
-        let snapshot = GraphSnapshot::at(None, store.db()).unwrap();
+        let snapshot = GraphSnapshot::at(None, &store).unwrap();
         let market = Market::from_snapshot(&snapshot);
-        let signals = Signals::new(&market, &snapshot.index(), HashMap::new());
         let on = fixtures::june(1).date_naive();
-        let prefs = Preferences::build(&market, &signals, policy, opts, on);
+        let prefs = Preferences::build(&market, policy, opts, on);
         Self { market, prefs }
     }
 
@@ -195,8 +192,6 @@ fn all_ties(tiebreak: Tiebreak) -> MatchPolicy {
         excessed: 0.0,
         bilingual_ext: 0.0,
         cert_match: 0.0,
-        graph: 0.0,
-        semantic: 0.0,
         excessed_priority: ExcessedPriority::None,
         tiebreak,
     };

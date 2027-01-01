@@ -13,10 +13,9 @@ use gale_match::{
     run_match, AsOf, BuildOptions, MatchError, MatchPolicy, MatchRequest, MatchRun,
     DEFAULT_LIST_LEN,
 };
-use gale_semantic::SemanticStore;
+use gale_store::Database;
 
 use crate::cli::op::Op;
-use crate::cli::ops::embed::{build_embedder, EmbedderChoice, EmbedderError};
 use crate::cli::ui;
 use crate::context::policy::{load_policy, LoadPolicyError};
 use crate::context::store::{open_match_store, OpenMatchStoreError};
@@ -55,9 +54,6 @@ pub struct MatchArgs {
     /// How many counterparts each ranked list keeps.
     #[arg(long, default_value_t = DEFAULT_LIST_LEN)]
     pub list_len: usize,
-    /// Embedding backend whose stored vectors give semantic similarity.
-    #[arg(long, value_enum, default_value_t = EmbedderChoice::Hash)]
-    pub embedder: EmbedderChoice,
 }
 
 impl MatchArgs {
@@ -98,14 +94,12 @@ pub enum MatchCmdError {
     #[error(transparent)]
     Policy(#[from] LoadPolicyError),
     #[error(transparent)]
-    Embedder(#[from] EmbedderError),
-    #[error(transparent)]
     Match(#[from] MatchError),
 }
 
 #[async_trait]
 impl Op for Match {
-    type Context = (SemanticStore, MatchPolicy);
+    type Context = (Database, MatchPolicy);
     type Output = MatchOutput;
     type Error = MatchCmdError;
 
@@ -117,9 +111,8 @@ impl Op for Match {
     }
 
     async fn run(&self, (mut store, policy): Self::Context) -> Result<Self::Output, Self::Error> {
-        let embedder = build_embedder(self.args.embedder)?;
         let request = self.args.request(self.as_of.unwrap_or_default(), policy);
-        let run = run_match(&mut store, embedder.as_ref(), &request, Utc::now())?;
+        let run = run_match(&mut store, &request, Utc::now())?;
         Ok(MatchOutput { run })
     }
 }

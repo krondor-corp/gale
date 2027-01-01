@@ -1,7 +1,7 @@
 //! Storing runs on the Brooklyn fixture (see `crate::fixtures`).
 
 use gale_engine::Proposer;
-use gale_semantic::HashEmbedder;
+use gale_store::Database;
 
 use super::*;
 use crate::fixtures;
@@ -15,8 +15,8 @@ fn request(proposer: Proposer) -> MatchRequest {
     }
 }
 
-fn outcome(run: RunId, store: &SemanticStore) -> Vec<(String, Option<String>)> {
-    RunApplicant::for_run(run, store.db())
+fn outcome(run: RunId, store: &Database) -> Vec<(String, Option<String>)> {
+    RunApplicant::for_run(run, store)
         .unwrap()
         .into_iter()
         .map(|a| {
@@ -37,7 +37,6 @@ fn alice_gets_ps_11_bob_ps_42_dan_esol_and_carol_nothing() {
     let mut store = fixtures::store();
     let run = run_match(
         &mut store,
-        &HashEmbedder::default(),
         &request(Proposer::Applicants),
         fixtures::june(2),
     )
@@ -76,7 +75,7 @@ fn alice_gets_ps_11_bob_ps_42_dan_esol_and_carol_nothing() {
     assert!((s.mean_vacancy_rank.unwrap() - 4.0 / 3.0).abs() < 1e-9);
 
     // The vacancy side is stored too.
-    let esol = RunVacancy::get(run.id, "vac:15K011:002", store.db())
+    let esol = RunVacancy::get(run.id, "vac:15K011:002", &store)
         .unwrap()
         .unwrap();
     assert_eq!((esol.seats, esol.filled, esol.eligible), (2, 1, 1));
@@ -86,34 +85,27 @@ fn alice_gets_ps_11_bob_ps_42_dan_esol_and_carol_nothing() {
 #[test]
 fn both_proposers_find_the_same_matching_here_and_runs_are_listed_in_order() {
     let mut store = fixtures::store();
-    let embedder = HashEmbedder::default();
     let a = run_match(
         &mut store,
-        &embedder,
         &request(Proposer::Applicants),
         fixtures::june(2),
     )
     .unwrap()
     .run;
-    let b = run_match(
-        &mut store,
-        &embedder,
-        &request(Proposer::Employers),
-        fixtures::june(2),
-    )
-    .unwrap()
-    .run;
+    let b = run_match(&mut store, &request(Proposer::Employers), fixtures::june(2))
+        .unwrap()
+        .run;
 
     assert_eq!(outcome(a.id, &store), outcome(b.id, &store));
     assert_eq!(b.proposer, Proposer::Employers);
-    let ids: Vec<RunId> = RunRecord::list(store.db())
+    let ids: Vec<RunId> = RunRecord::list(&store)
         .unwrap()
         .iter()
         .map(|r| r.id)
         .collect();
     assert_eq!(ids, [a.id, b.id]);
     assert!(matches!(
-        RunRecord::get(RunId::new(99), store.db()),
+        RunRecord::get(RunId::new(99), &store),
         Err(MatchError::RunNotFound(_))
     ));
 }
@@ -123,20 +115,19 @@ fn lists_and_the_trace_are_stored_with_scores() {
     let mut store = fixtures::store();
     let run = run_match(
         &mut store,
-        &HashEmbedder::default(),
         &request(Proposer::Applicants),
         fixtures::june(2),
     )
     .unwrap()
     .run;
 
-    let ps_11 = ListEntry::for_owner(run.id, Side::Vacancy, "vac:15K011:001", store.db()).unwrap();
+    let ps_11 = ListEntry::for_owner(run.id, Side::Vacancy, "vac:15K011:001", &store).unwrap();
     let names: Vec<&str> = ps_11.iter().map(|e| e.candidate.as_str()).collect();
     assert_eq!(names, ["app:bob", "app:alice"]);
     assert!(ps_11[0].priority);
     assert_eq!(ps_11[0].parts["excessed"], 1.0);
 
-    let events = RunEvent::for_run(run.id, store.db()).unwrap();
+    let events = RunEvent::for_run(run.id, &store).unwrap();
     assert!(events
         .iter()
         .any(|e| e.kind == EventKind::Proposed && e.applicant.as_str() == "app:dan"));

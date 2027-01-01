@@ -44,7 +44,7 @@ Every candidate or employee in the hiring pool is modeled as an `Applicant` with
   spoken/instructional `Language`s, `willing_boroughs`, `willing_districts`,
   `years_experience`, `experienced_bands`, weighted `ApplicantPreference`s, and
   `FreeTextStatement`s (`TeachingPhilosophy`, `Bio`, `Specialties`, `Other`)
-  preserved for the future semantic layer.
+  preserved as free text.
 
 ### 2. Employers: Schools and Vacancies (`employer.rs`)
 
@@ -66,7 +66,7 @@ Every candidate or employee in the hiring pool is modeled as an `Applicant` with
   - `seats: u16` (capacity for many-to-one deferred acceptance)
   - `posting_window: DateWindow` and optional `open_market_window: Option<DateWindow>`
   - `preferred_traits: Vec<WeightedTrait<SchoolPreference>>`
-  - optional `description: Option<String>` (free text for the semantic layer)
+  - optional `description: Option<String>` (free text)
 
 ### 3. Preferences on Each Side (`preferences.rs`)
 
@@ -178,7 +178,7 @@ and rolls back the entire batch.
   `home_borough`, `lat`, `lon` (home location), `seeking` (boolean; `false`
   when the applicant is off the market: hired, withdrawn or resigned),
   `open_market` (boolean; set on Open Market Transfer applicants while the
-  window is open, by the mock feed)
+  window is open)
 - **`school`:** `dbn`, `district`, `borough`, `grade_band`, `school_type`,
   `hard_to_staff`, `shortage_areas`, `school_need` (free text), `enrolment`,
   `need_index` (Economic Need Index, `0..=1`), `lat`, `lon`

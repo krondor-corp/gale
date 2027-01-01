@@ -1,7 +1,6 @@
 //! Running a match: pin a revision, build preferences, run deferred
 //! acceptance, check stability, and store everything in SQLite.
 
-mod dry;
 mod event;
 mod list;
 mod migrate;
@@ -14,7 +13,7 @@ use gale_engine::{
     deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Instance, Matching,
     Proposer, TraceEvent,
 };
-use gale_semantic::{Embedder, SemanticStore};
+use gale_store::Database;
 use rusqlite::TransactionBehavior;
 use serde::Serialize;
 
@@ -22,10 +21,8 @@ use crate::build::{BuildOptions, Preferences};
 use crate::error::MatchError;
 use crate::pin::{AsOf, Pin};
 use crate::policy::MatchPolicy;
-use crate::signals::Signals;
 use crate::summary::{applicant_rank, vacancy_rank, RunSummary};
 
-pub use dry::{dry_run, DryRun};
 pub use event::{EventKind, RunEvent};
 pub use list::ListEntry;
 pub use migrate::migrate;
@@ -50,19 +47,18 @@ pub struct MatchRun {
 
 /// Run `request` against `store` and store the run; `now` stamps it.
 pub fn run_match(
-    store: &mut SemanticStore,
-    embedder: &dyn Embedder,
+    store: &mut Database,
     request: &MatchRequest,
     now: DateTime<Utc>,
 ) -> Result<MatchRun, MatchError> {
-    migrate(store.db_mut())?;
+    migrate(store)?;
     let Prepared {
         pin,
         market,
         prefs,
         instance,
         matching,
-    } = prepare(store, embedder, request)?;
+    } = prepare(store, request)?;
     let stability = stability(&market, is_stable(&instance, &matching));
     let summary = RunSummary::of(&market, &prefs, &matching);
 
@@ -83,36 +79,25 @@ pub fn run_match(
         },
     )?;
     Ok(MatchRun {
-        run: RunRecord::get(id, store.db())?,
+        run: RunRecord::get(id, store)?,
         issues: market.issues,
     })
 }
 
 /// A pinned market, its preferences and the engine's matching.
-pub(crate) struct Prepared {
-    pub(crate) pin: Pin,
-    pub(crate) market: Market,
-    pub(crate) prefs: Preferences,
-    pub(crate) instance: Instance,
-    pub(crate) matching: Matching,
+struct Prepared {
+    pin: Pin,
+    market: Market,
+    prefs: Preferences,
+    instance: Instance,
+    matching: Matching,
 }
 
-pub(crate) fn prepare(
-    store: &SemanticStore,
-    embedder: &dyn Embedder,
-    request: &MatchRequest,
-) -> Result<Prepared, MatchError> {
-    let pin = Pin::resolve(request.as_of, store.db())?;
-    let snapshot = pin.snapshot(store.db())?;
+fn prepare(store: &Database, request: &MatchRequest) -> Result<Prepared, MatchError> {
+    let pin = Pin::resolve(request.as_of, store)?;
+    let snapshot = pin.snapshot(store)?;
     let market = Market::from_snapshot(&snapshot);
-    let signals = Signals::load(&market, &snapshot.index(), store, embedder, pin.valid_ts)?;
-    let prefs = Preferences::build(
-        &market,
-        &signals,
-        &request.policy,
-        request.options,
-        pin.hiring_date(),
-    );
+    let prefs = Preferences::build(&market, &request.policy, request.options, pin.hiring_date());
     let instance = prefs.instance(&market);
     let matching = deferred_acceptance_with_trace(&instance, request.proposer)?;
     Ok(Prepared {
@@ -148,7 +133,7 @@ fn stability(market: &Market, result: Result<(), Vec<gale_engine::BlockingPair>>
 }
 
 fn persist(
-    store: &mut SemanticStore,
+    store: &mut Database,
     market: &Market,
     prefs: &Preferences,
     matching: &Matching,
@@ -157,7 +142,6 @@ fn persist(
     // Take the write lock now, so a concurrent writer waits (busy_timeout)
     // instead of failing when this transaction's first write upgrades it.
     let tx = store
-        .db_mut()
         .conn_mut()
         .transaction_with_behavior(TransactionBehavior::Immediate)?;
     let id = RunRecord::log(&tx, &run)?;

@@ -184,7 +184,7 @@ pub struct Seniority {
     pub service_start_date: Option<NaiveDate>,
 }
 
-/// Category of free-text statement stored on an applicant for the future semantic layer.
+/// Category of free-text statement stored on an applicant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatementKind {
@@ -194,7 +194,7 @@ pub enum StatementKind {
     Other,
 }
 
-/// Free-text statement authored by an applicant (consumed by the semantic layer later).
+/// Free-text statement authored by an applicant.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FreeTextStatement {
     pub kind: StatementKind,

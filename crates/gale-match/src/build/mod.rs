@@ -26,7 +26,6 @@ use gale_engine::{ApplicantId, EmployerId, Instance};
 use serde::{Deserialize, Serialize};
 
 use crate::policy::MatchPolicy;
-use crate::signals::Signals;
 pub use score::Score;
 
 /// Default length of each ranked list.
@@ -71,13 +70,7 @@ pub struct Preferences {
 
 impl Preferences {
     /// Build both sides' lists for `market` on hiring date `on`.
-    pub fn build(
-        market: &Market,
-        signals: &Signals,
-        policy: &MatchPolicy,
-        opts: BuildOptions,
-        on: NaiveDate,
-    ) -> Self {
+    pub fn build(market: &Market, policy: &MatchPolicy, opts: BuildOptions, on: NaiveDate) -> Self {
         let n_app = market.applicants.len();
         let n_vac = market.vacancies.len();
         let mut applicants: Vec<Vec<Ranked>> = vec![Vec::new(); n_app];
@@ -91,11 +84,11 @@ impl Preferences {
                 let s = market.school_of(v);
                 applicants[i].push(Ranked {
                     candidate: j,
-                    score: score::applicant_score(a, v, s, signals, &policy.applicant),
+                    score: score::applicant_score(a, v, s, &policy.applicant),
                 });
                 vacancies[j].push(Ranked {
                     candidate: i,
-                    score: score::school_score(a, v, s, signals, &policy.school, on),
+                    score: score::school_score(a, v, &policy.school, on),
                 });
             }
         }

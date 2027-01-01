@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use gale_engine::Proposer;
-use gale_semantic::{HashEmbedder, SemanticStore};
+use gale_store::Database;
 
 use super::*;
 use crate::fixtures;
@@ -16,14 +16,14 @@ const BOB_MOVES: &str = r#"
 {"type":"attr","node":"app:bob","key":"lon","value":-73.98}
 "#;
 
-fn run(store: &mut SemanticStore, policy: MatchPolicy) -> RunId {
+fn run(store: &mut Database, policy: MatchPolicy) -> RunId {
     let request = MatchRequest {
         as_of: AsOf::Latest,
         proposer: Proposer::Applicants,
         policy,
         options: BuildOptions::default(),
     };
-    run_match(store, &HashEmbedder::default(), &request, fixtures::june(3))
+    run_match(store, &request, fixtures::june(3))
         .unwrap()
         .run
         .id
@@ -40,7 +40,7 @@ fn bob_moves_next_to_ps_11_and_alice_is_bumped_to_ps_42() {
     fixtures::ingest(&mut store, fixtures::june(2), BOB_MOVES);
     let after = run(&mut store, MatchPolicy::doe_default());
 
-    let d = diff_runs(store.db(), before, after).unwrap();
+    let d = diff_runs(&store, before, after).unwrap();
     assert!(!d.policy_changed && !d.proposer_changed);
     assert_eq!(d.unchanged, 2); // Carol (nothing) and Dan (ESOL)
 
@@ -87,7 +87,7 @@ fn same_revision_under_another_policy_reports_the_policy_change_and_no_trait_cha
     no_priority.school.excessed_priority = ExcessedPriority::None;
     let second = run(&mut store, no_priority);
 
-    let d = diff_runs(store.db(), first, second).unwrap();
+    let d = diff_runs(&store, first, second).unwrap();
     assert!(d.policy_changed);
     assert!(d.changes.is_empty());
     for m in &d.moves {
@@ -106,7 +106,7 @@ fn a_vacancy_closing_is_a_cause_for_whoever_held_it() {
     );
     let after = run(&mut store, MatchPolicy::doe_default());
 
-    let d = diff_runs(store.db(), before, after).unwrap();
+    let d = diff_runs(&store, before, after).unwrap();
     let dan = d
         .moves
         .iter()

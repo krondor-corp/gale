@@ -1,7 +1,7 @@
 # The DOE default match policy.
 #
 # `gale match` scores every eligible (applicant, vacancy) pair twice, once
-# for each side, as a weighted sum of features read from the trait graph.
+# for each side, as a weighted sum of typed features read from the trait graph.
 # Each side ranks only the counterparts that pass gale-doe's hard
 # eligibility rules, and keeps its top `--list-len`.
 #
@@ -33,12 +33,6 @@ enrolment = 0.2
 need_index = -0.8
 # The applicant is `employed_at` the school.
 incumbent = 1.5
-# Jaccard overlap of the applicant's typed neighbours with the vacancy's and
-# its school's (licenses, languages, extensions, grade bands).
-graph = 0.5
-# Cosine similarity of the applicant's free-text embeddings with the
-# vacancy's and its school's (needs `gale embed`; 0 without embeddings).
-semantic = 1.0
 
 # How a school scores an applicant for one of its vacancies.
 [school]
@@ -53,8 +47,6 @@ excessed = 1.0
 bilingual_ext = 0.7
 # The applicant holds the DOE license the vacancy requires.
 cert_match = 1.2
-graph = 0.5
-semantic = 1.0
 # Excessed teachers' priority (UFT Article 17B): "first" ranks every
 # eligible excessed teacher above every other applicant, by score within
 # each group; "none" ranks everyone by score.

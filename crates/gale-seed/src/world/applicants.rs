@@ -39,42 +39,6 @@ pub fn draw(
     Ok(out)
 }
 
-/// A new applicant whose first certificate NYSED issued on `day`: a new
-/// hire with no seniority and no school.
-pub fn draw_newcomer(
-    id: &str,
-    day: NaiveDate,
-    dist: &Dist,
-    schools: &[SeedSchool],
-    rng: &mut Streams,
-) -> Result<SeedApplicant, SeedError> {
-    let homes = homes(dist)?;
-    let config = SeedConfig {
-        seed: 0,
-        applicants: 1,
-        schools: None,
-        asof: day,
-    };
-    redraw(
-        || id.to_string(),
-        || {
-            let mut a = draw_one(id, &config, dist, schools, &homes, rng);
-            a.status = Status::NewHire;
-            a.seniority = 0;
-            a.tenured = false;
-            a.school = None;
-            let cert = &mut a.certs[0];
-            cert.issued_on = day;
-            cert.expires_on = cert
-                .cert_type
-                .validity_years()
-                .map(|y| day + Months::new(12 * y));
-            a
-        },
-        |a| rows::applicant(a, schools),
-    )
-}
-
 /// The skeleton schools applicants' homes are drawn around.
 fn homes(dist: &Dist) -> Result<Vec<&'static School>, SeedError> {
     let [lo, hi] = dist.applicant.home.districts;

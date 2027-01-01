@@ -12,17 +12,16 @@ use gale_doe::{DoeSchema, Market};
 use gale_engine::{deferred_acceptance, is_stable, ApplicantId, Proposer};
 use gale_match::{
     explain, run_match, AsOf, BuildOptions, MatchPolicy, MatchRequest, MatchRun, Pin, Preferences,
-    RunApplicant, Signals,
+    RunApplicant,
 };
 use gale_seed::scenarios::{Expect, Scenario, ScenarioTruth, SCENARIOS};
-use gale_semantic::{HashEmbedder, SemanticStore};
-use gale_store::{ingest_reader_with_validator, IngestOptions};
+use gale_store::{ingest_reader_with_validator, Database, IngestOptions};
 
 /// A fresh store holding `scenario`'s rows, ingested at its `as_of`.
-fn store_with(scenario: &Scenario, as_of: DateTime<Utc>) -> SemanticStore {
-    let mut store = SemanticStore::open_in_memory().unwrap();
+fn store_with(scenario: &Scenario, as_of: DateTime<Utc>) -> Database {
+    let mut store = Database::open_in_memory().unwrap();
     ingest_reader_with_validator(
-        store.db_mut(),
+        &mut store,
         Cursor::new(scenario.rows()),
         &IngestOptions::new("scenario", as_of),
         &DoeSchema,
@@ -47,13 +46,8 @@ fn check_scenario(scenario: &Scenario, proposer: Proposer) {
     let truth = scenario.truth().unwrap();
     let mut store = store_with(scenario, expect.as_of);
     let now = expect.as_of + Duration::hours(1);
-    let run = run_match(
-        &mut store,
-        &HashEmbedder::default(),
-        &request(expect.as_of, proposer),
-        now,
-    )
-    .unwrap_or_else(|e| panic!("{name}: {e}"));
+    let run = run_match(&mut store, &request(expect.as_of, proposer), now)
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
     assert!(run.issues.is_empty(), "{name}: {:?}", run.issues);
 
     check_assignments(&name, &store, &run, &expect);
@@ -64,8 +58,8 @@ fn check_scenario(scenario: &Scenario, proposer: Proposer) {
 }
 
 /// Who is matched where, and who is not.
-fn check_assignments(name: &str, store: &SemanticStore, run: &MatchRun, expect: &Expect) {
-    let applicants = RunApplicant::for_run(run.run.id, store.db()).unwrap();
+fn check_assignments(name: &str, store: &Database, run: &MatchRun, expect: &Expect) {
+    let applicants = RunApplicant::for_run(run.run.id, store).unwrap();
     let matched: BTreeMap<String, String> = applicants
         .iter()
         .filter_map(|a| Some((a.applicant.to_string(), a.vacancy.as_ref()?.to_string())))
@@ -84,9 +78,9 @@ fn check_assignments(name: &str, store: &SemanticStore, run: &MatchRun, expect: 
 }
 
 /// Each expected ineligible pair fails the hard rules, for the expected reason.
-fn check_ineligible(name: &str, store: &SemanticStore, run: &MatchRun, expect: &Expect) {
+fn check_ineligible(name: &str, store: &Database, run: &MatchRun, expect: &Expect) {
     for want in &expect.ineligible {
-        let why = explain(store.db(), run.run.id, &want.applicant).unwrap();
+        let why = explain(store, run.run.id, &want.applicant).unwrap();
         let pair = why
             .ineligible
             .iter()
@@ -145,32 +139,18 @@ fn check_open(name: &str, run: &MatchRun, expect: &Expect) {
 /// stability check accepts.
 fn check_engine(
     name: &str,
-    store: &SemanticStore,
+    store: &Database,
     run: &MatchRun,
     expect: &Expect,
     truth: &ScenarioTruth,
     proposer: Proposer,
 ) {
-    let pin = Pin::resolve(AsOf::Timestamp(expect.as_of), store.db()).unwrap();
+    let pin = Pin::resolve(AsOf::Timestamp(expect.as_of), store).unwrap();
     assert_eq!(pin, run.run.pin, "{name}");
-    let snapshot = pin.snapshot(store.db()).unwrap();
+    let snapshot = pin.snapshot(store).unwrap();
     let market = Market::from_snapshot(&snapshot);
-    let signals = Signals::load(
-        &market,
-        &snapshot.index(),
-        store,
-        &HashEmbedder::default(),
-        pin.valid_ts,
-    )
-    .unwrap();
     let policy = MatchPolicy::doe_default();
-    let prefs = Preferences::build(
-        &market,
-        &signals,
-        &policy,
-        BuildOptions::default(),
-        pin.hiring_date(),
-    );
+    let prefs = Preferences::build(&market, &policy, BuildOptions::default(), pin.hiring_date());
 
     // The lists are the ones `truth.json` plants.
     let app_id = |i: usize| market.applicants[i].node.external_id.to_string();
@@ -225,8 +205,8 @@ fn without_excessed_priority_the_new_hire_outscores_the_excessed_teacher() {
     let mut store = store_with(scenario, expect.as_of);
     let mut req = request(expect.as_of, Proposer::Applicants);
     req.policy = MatchPolicy::from_toml("[school]\nexcessed_priority = \"none\"\n").unwrap();
-    let run = run_match(&mut store, &HashEmbedder::default(), &req, expect.as_of).unwrap();
-    let bob = RunApplicant::get(run.run.id, "app:bob", store.db())
+    let run = run_match(&mut store, &req, expect.as_of).unwrap();
+    let bob = RunApplicant::get(run.run.id, "app:bob", &store)
         .unwrap()
         .unwrap();
     assert_eq!(bob.vacancy.unwrap().as_str(), "vac:15K011:001");
@@ -241,8 +221,8 @@ fn by_lottery_alone_the_junior_teacher_would_win_the_seniority_tie() {
     let mut store = store_with(scenario, expect.as_of);
     let mut req = request(expect.as_of, Proposer::Applicants);
     req.policy = MatchPolicy::from_toml("[school]\ntiebreak = \"lottery\"\n").unwrap();
-    let run = run_match(&mut store, &HashEmbedder::default(), &req, expect.as_of).unwrap();
-    let alice = RunApplicant::get(run.run.id, "app:alice", store.db())
+    let run = run_match(&mut store, &req, expect.as_of).unwrap();
+    let alice = RunApplicant::get(run.run.id, "app:alice", &store)
         .unwrap()
         .unwrap();
     assert_eq!(alice.vacancy.unwrap().as_str(), "vac:15K011:001");
@@ -258,7 +238,7 @@ fn were_bob_licensed_the_school_would_rank_alice_last() {
     let licensed = r#"{"type":"edge","src":"app:bob","rel":"holds_certificate","dst":"cert:4013","value":{"cert_type":"professional","issued_on":"2006-09-01"}}"#;
     let later = expect.as_of + Duration::minutes(1);
     ingest_reader_with_validator(
-        store.db_mut(),
+        &mut store,
         Cursor::new(licensed),
         &IngestOptions::new("scenario", later),
         &DoeSchema,
@@ -266,8 +246,8 @@ fn were_bob_licensed_the_school_would_rank_alice_last() {
     .unwrap();
     let mut req = request(later, Proposer::Applicants);
     req.as_of = AsOf::Latest;
-    let run = run_match(&mut store, &HashEmbedder::default(), &req, later).unwrap();
-    let bob = RunApplicant::get(run.run.id, "app:bob", store.db())
+    let run = run_match(&mut store, &req, later).unwrap();
+    let bob = RunApplicant::get(run.run.id, "app:bob", &store)
         .unwrap()
         .unwrap();
     assert_eq!(bob.vacancy.unwrap().as_str(), "vac:15K011:001");

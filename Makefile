@@ -1,6 +1,6 @@
 ARGS ?=
 # Feature selection for test/check/lint. Defaults to default features;
-# pass CARGO_FEATURES=--all-features to include optional features (e.g. `fastembed`).
+# pass CARGO_FEATURES=--all-features to include optional features.
 CARGO_FEATURES ?=
 
 .PHONY: help
@@ -70,11 +70,6 @@ fmt-check: ## Check code formatting
 refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
 	uv run --no-project scripts/refresh-data.py
 
-# Dev-only: needs uv (https://docs.astral.sh/uv/). Tests never run this;
-# they read the committed fixture.
-.PHONY: ref-fixtures
-ref-fixtures: ## Regenerate the statsmodels conditional-logit fixture (needs uv)
-	uv run scripts/ref_logit.py
 # The site: static files in site/src, the simulator from crates/gale-wasm.
 SITE_DIST := site/dist
 SITE_PORT ?= 8000

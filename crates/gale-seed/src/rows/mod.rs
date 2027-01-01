@@ -3,9 +3,7 @@
 //! A [`RowSet`] keys nodes, edges and attributes in sorted maps, so rows are
 //! deduplicated and come out in one stable order: nodes by external id, then
 //! edges by `(src, rel, dst)`, then attributes by `(node, key)`. Every file
-//! declares each node it references, so each goes into `gale ingest` alone;
-//! a feed day file may also reference nodes an earlier file declared
-//! ([`RowSet::validate_with`]), and close edges and attributes (`unset`).
+//! declares each node it references, so each goes into `gale ingest` alone.
 
 mod entities;
 mod vocab;
@@ -16,7 +14,7 @@ use gale_doe::{DoeNodeKind, DoeRelation, DoeSchema};
 use gale_store::{AttrKey, ExternalId, IngestRecord, IngestValidator, NodeKind, Relation};
 use serde_json::Value;
 
-pub use entities::{applicant, certificate_value, school, vacancy};
+pub use entities::{applicant, school, vacancy};
 
 /// Provenance written on every seeded edge and attribute.
 pub const SOURCE: &str = "gale-seed";
@@ -28,16 +26,14 @@ type EdgeKey = (String, &'static str, String);
 pub struct RowSet {
     nodes: BTreeMap<String, (DoeNodeKind, String)>,
     edges: BTreeMap<EdgeKey, EdgeRow>,
-    /// `None` closes the attribute (`unset`).
-    attrs: BTreeMap<(String, &'static str), Option<Value>>,
+    attrs: BTreeMap<(String, &'static str), Value>,
 }
 
-/// An edge to set, or (`unset`) to close.
+/// An edge's optional payload and weight.
 #[derive(Debug, Clone, PartialEq)]
 struct EdgeRow {
     value: Option<Value>,
     weight: Option<f64>,
-    unset: bool,
 }
 
 impl RowSet {
@@ -46,18 +42,11 @@ impl RowSet {
     /// Check every row against [`DoeSchema`], and every edge and attribute
     /// against the nodes this set declares.
     pub fn validate(&self) -> Result<(), String> {
-        self.validate_with(&BTreeMap::new())
-    }
-
-    /// [`RowSet::validate`], where a node this set does not declare may be
-    /// one declared before, in `known` (external id → kind).
-    pub fn validate_with(&self, known: &BTreeMap<String, DoeNodeKind>) -> Result<(), String> {
         let kind_of = |id: &str| -> Result<NodeKind, String> {
             let kind = self
                 .nodes
                 .get(id)
                 .map(|(kind, _)| kind)
-                .or_else(|| known.get(id))
                 .ok_or_else(|| format!("`{id}` is referenced but not declared"))?;
             NodeKind::new(kind.as_str()).map_err(|e| e.to_string())
         };
@@ -76,7 +65,7 @@ impl RowSet {
         for ((node, key), value) in &self.attrs {
             let key = AttrKey::new(*key).map_err(|e| e.to_string())?;
             DoeSchema
-                .validate_attr(&kind_of(node)?, &key, value.as_ref())
+                .validate_attr(&kind_of(node)?, &key, Some(value))
                 .map_err(|e| format!("{node}: {e}"))?;
         }
         Ok(())
@@ -102,7 +91,7 @@ impl RowSet {
                 value: row.value.clone(),
                 weight: row.weight,
                 source: Some(SOURCE.to_string()),
-                unset: row.unset,
+                unset: false,
             });
         let attrs = self
             .attrs
@@ -110,9 +99,9 @@ impl RowSet {
             .map(|((node, key), value)| IngestRecord::Attr {
                 node: node.clone(),
                 key: (*key).to_string(),
-                value: value.clone(),
+                value: Some(value.clone()),
                 source: Some(SOURCE.to_string()),
-                unset: value.is_none(),
+                unset: false,
             });
         nodes.chain(edges).chain(attrs).collect()
     }
@@ -127,11 +116,6 @@ impl RowSet {
         Ok(out)
     }
 
-    /// Every node the set declares, with its kind.
-    pub fn declared(&self) -> impl Iterator<Item = (&String, DoeNodeKind)> {
-        self.nodes.iter().map(|(id, (kind, _))| (id, *kind))
-    }
-
     /* Setters */
 
     pub fn node(&mut self, kind: DoeNodeKind, id: &str, label: &str) {
@@ -139,26 +123,15 @@ impl RowSet {
     }
 
     pub fn edge(&mut self, src: &str, rel: DoeRelation, dst: &str, value: Option<Value>) {
-        self.put_edge(src, rel, dst, value, None, false);
+        self.put_edge(src, rel, dst, value, None);
     }
 
     pub fn weighted_edge(&mut self, src: &str, rel: DoeRelation, dst: &str, weight: f64) {
-        self.put_edge(src, rel, dst, None, Some(weight), false);
-    }
-
-    /// Close the edge `(src, rel, dst)`.
-    pub fn unset_edge(&mut self, src: &str, rel: DoeRelation, dst: &str) {
-        self.put_edge(src, rel, dst, None, None, true);
+        self.put_edge(src, rel, dst, None, Some(weight));
     }
 
     pub fn attr(&mut self, node: &str, key: &'static str, value: impl Into<Value>) {
-        self.attrs
-            .insert((node.to_string(), key), Some(value.into()));
-    }
-
-    /// Close the attribute `key` of `node`.
-    pub fn unset_attr(&mut self, node: &str, key: &'static str) {
-        self.attrs.insert((node.to_string(), key), None);
+        self.attrs.insert((node.to_string(), key), value.into());
     }
 
     /// Add every row of `other`; identical rows collapse into one.
@@ -175,15 +148,10 @@ impl RowSet {
         dst: &str,
         value: Option<Value>,
         weight: Option<f64>,
-        unset: bool,
     ) {
         self.edges.insert(
             (src.to_string(), rel.as_str(), dst.to_string()),
-            EdgeRow {
-                value,
-                weight,
-                unset,
-            },
+            EdgeRow { value, weight },
         );
     }
 }

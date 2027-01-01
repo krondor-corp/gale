@@ -5,8 +5,8 @@ use std::fmt;
 use async_trait::async_trait;
 use clap::Args;
 use gale_match::{proposer_str, MatchError, RunRecord};
-use gale_semantic::SemanticStore;
 use gale_store::format_timestamp;
+use gale_store::Database;
 
 use crate::cli::op::Op;
 use crate::cli::ui;
@@ -30,17 +30,17 @@ pub enum ListError {
 
 #[async_trait]
 impl Op for List {
-    type Context = SemanticStore;
+    type Context = Database;
     type Output = ListOutput;
     type Error = ListError;
 
-    async fn build_context(&self) -> Result<SemanticStore, Self::Error> {
+    async fn build_context(&self) -> Result<Database, Self::Error> {
         Ok(open_match_store()?)
     }
 
-    async fn run(&self, store: SemanticStore) -> Result<Self::Output, Self::Error> {
+    async fn run(&self, store: Database) -> Result<Self::Output, Self::Error> {
         Ok(ListOutput {
-            runs: RunRecord::list(store.db())?,
+            runs: RunRecord::list(&store)?,
         })
     }
 }

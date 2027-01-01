@@ -1,5 +1,5 @@
 //! Each side's score of the other: a weighted sum of typed-trait
-//! preferences, graph features and similarity signals.
+//! preferences and features.
 //!
 //! A score keeps its non-zero terms by name (`parts`), so `gale explain` can
 //! say why one vacancy outranks another.
@@ -11,7 +11,6 @@ use gale_doe::{MarketApplicant, MarketSchool, MarketVacancy, BILINGUAL_EXTENSION
 use serde::{Deserialize, Serialize};
 
 use crate::policy::{ApplicantWeights, ExcessedPriority, SchoolWeights, Tiebreak};
-use crate::signals::Signals;
 
 /// Assumed door-to-door travel time per kilometre, used to check a
 /// `max_commute_minutes` preference against the straight-line distance.
@@ -68,7 +67,6 @@ pub fn applicant_score(
     a: &MarketApplicant,
     v: &MarketVacancy,
     s: &MarketSchool,
-    signals: &Signals,
     w: &ApplicantWeights,
 ) -> Score {
     let mut score = Score::new();
@@ -103,19 +101,13 @@ pub fn applicant_score(
         w.incumbent,
         flag(a.employed_at.as_ref() == Some(&s.node.external_id)),
     );
-    score.add("graph", w.graph, signals.graph(a, v, s));
-    if let Some(sim) = signals.semantic(a, v, s) {
-        score.add("semantic", w.semantic, sim);
-    }
     score
 }
 
-/// School `s`'s score of applicant `a` for vacancy `v`, on `on`.
+/// The school's score of applicant `a` for its vacancy `v`, on `on`.
 pub fn school_score(
     a: &MarketApplicant,
     v: &MarketVacancy,
-    s: &MarketSchool,
-    signals: &Signals,
     w: &SchoolWeights,
     on: NaiveDate,
 ) -> Score {
@@ -146,10 +138,6 @@ pub fn school_score(
         .iter()
         .any(|l| l.area == v.vacancy.license_area);
     score.add("cert_match", w.cert_match, flag(licensed));
-    score.add("graph", w.graph, signals.graph(a, v, s));
-    if let Some(sim) = signals.semantic(a, v, s) {
-        score.add("semantic", w.semantic, sim);
-    }
     score.priority = w.excessed_priority == ExcessedPriority::First && a.is_excessed();
     if w.tiebreak == Tiebreak::Seniority {
         score.seniority = app

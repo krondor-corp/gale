@@ -11,12 +11,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use clap::Args;
 use gale_match::{diff_runs, run_match, AsOf, MatchError, MatchPolicy, RunId};
-use gale_semantic::SemanticStore;
-use gale_store::{Revision, RevisionRecord, StoreError};
+use gale_store::{Database, Revision, RevisionRecord, StoreError};
 
 use crate::cli::op::Op;
 use crate::cli::ops::diff::DiffOutput;
-use crate::cli::ops::embed::{build_embedder, EmbedderError};
 use crate::cli::ops::match_cmd::{MatchArgs, MatchOutput};
 use crate::cli::ui::{self, Emitter};
 use crate::context::policy::{load_policy, LoadPolicyError};
@@ -63,8 +61,6 @@ pub enum WatchError {
     #[error(transparent)]
     Policy(#[from] LoadPolicyError),
     #[error(transparent)]
-    Embedder(#[from] EmbedderError),
-    #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
     Match(#[from] MatchError),
@@ -72,7 +68,7 @@ pub enum WatchError {
 
 #[async_trait]
 impl Op for Watch {
-    type Context = (SemanticStore, MatchPolicy, Emitter);
+    type Context = (Database, MatchPolicy, Emitter);
     type Output = WatchOutput;
     type Error = WatchError;
 
@@ -91,11 +87,10 @@ impl Op for Watch {
         &self,
         (mut store, policy, emitter): Self::Context,
     ) -> Result<Self::Output, Self::Error> {
-        let embedder = build_embedder(self.args.embedder)?;
         let request = self.args.request(AsOf::Latest, policy);
         let interval = Duration::from_secs_f64(self.interval);
 
-        let first = run_match(&mut store, embedder.as_ref(), &request, Utc::now())?;
+        let first = run_match(&mut store, &request, Utc::now())?;
         let mut seen: Revision = first.run.pin.revision;
         let mut previous = first.run.id;
         let mut runs = vec![previous];
@@ -106,13 +101,13 @@ impl Op for Watch {
         let mut changes = 0;
         while self.max_changes.is_none_or(|max| changes < max) {
             tokio::time::sleep(interval).await;
-            let latest = RevisionRecord::latest(store.db())?;
+            let latest = RevisionRecord::latest(&store)?;
             if latest == seen {
                 continue;
             }
-            let next = run_match(&mut store, embedder.as_ref(), &request, Utc::now())?;
+            let next = run_match(&mut store, &request, Utc::now())?;
             seen = next.run.pin.revision;
-            let diff = diff_runs(store.db(), previous, next.run.id)?;
+            let diff = diff_runs(&store, previous, next.run.id)?;
             previous = next.run.id;
             runs.push(previous);
             changes += 1;

@@ -6,7 +6,7 @@ use std::fmt;
 use async_trait::async_trait;
 use clap::Args;
 use gale_match::{MatchError, RunApplicant, RunId, RunRecord, RunVacancy};
-use gale_semantic::SemanticStore;
+use gale_store::Database;
 use gale_store::ExternalId;
 
 use crate::cli::op::Op;
@@ -37,16 +37,16 @@ pub enum ShowError {
 
 #[async_trait]
 impl Op for Show {
-    type Context = SemanticStore;
+    type Context = Database;
     type Output = ShowOutput;
     type Error = ShowError;
 
-    async fn build_context(&self) -> Result<SemanticStore, Self::Error> {
+    async fn build_context(&self) -> Result<Database, Self::Error> {
         Ok(open_match_store()?)
     }
 
-    async fn run(&self, store: SemanticStore) -> Result<Self::Output, Self::Error> {
-        let db = store.db();
+    async fn run(&self, store: Database) -> Result<Self::Output, Self::Error> {
+        let db = &store;
         Ok(ShowOutput {
             run: RunRecord::get(self.id, db)?,
             applicants: RunApplicant::for_run(self.id, db)?,

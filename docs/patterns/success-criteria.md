@@ -28,7 +28,7 @@ cargo check --workspace --all-targets
 cargo test --workspace
 ```
 
-To also verify optional features (such as `fastembed`), pass `CARGO_FEATURES=--all-features`.
+To also verify optional features, pass `CARGO_FEATURES=--all-features`.
 
 ---
 

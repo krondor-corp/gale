@@ -46,8 +46,6 @@ pub struct ApplicantWeights {
     pub enrolment: f64,
     pub need_index: f64,
     pub incumbent: f64,
-    pub graph: f64,
-    pub semantic: f64,
 }
 
 /// How a school scores an applicant for a vacancy. See `policy/doe.toml`.
@@ -59,8 +57,6 @@ pub struct SchoolWeights {
     pub excessed: f64,
     pub bilingual_ext: f64,
     pub cert_match: f64,
-    pub graph: f64,
-    pub semantic: f64,
     pub excessed_priority: ExcessedPriority,
     pub tiebreak: Tiebreak,
 }
@@ -127,15 +123,11 @@ impl MatchPolicy {
             ("applicant.enrolment", a.enrolment),
             ("applicant.need_index", a.need_index),
             ("applicant.incumbent", a.incumbent),
-            ("applicant.graph", a.graph),
-            ("applicant.semantic", a.semantic),
             ("school.stated", s.stated),
             ("school.experience_years", s.experience_years),
             ("school.excessed", s.excessed),
             ("school.bilingual_ext", s.bilingual_ext),
             ("school.cert_match", s.cert_match),
-            ("school.graph", s.graph),
-            ("school.semantic", s.semantic),
         ];
         match weights.iter().find(|(_, w)| !w.is_finite()) {
             Some((key, w)) => Err(MatchError::PolicyWeight { key, weight: *w }),

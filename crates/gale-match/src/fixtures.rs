@@ -13,8 +13,7 @@
 use std::io::Cursor;
 
 use chrono::{DateTime, TimeZone, Utc};
-use gale_semantic::SemanticStore;
-use gale_store::{ingest_reader, IngestOptions};
+use gale_store::{ingest_reader, Database, IngestOptions};
 
 pub const FEED: &str = r#"
 {"type":"node","kind":"school","external_id":"sch:15K011","label":"P.S. 11"}
@@ -92,18 +91,13 @@ pub fn june(day: u32) -> DateTime<Utc> {
 }
 
 /// An in-memory store holding [`FEED`] as revision 1, ingested on June 1.
-pub fn store() -> SemanticStore {
-    let mut store = SemanticStore::open_in_memory().unwrap();
+pub fn store() -> Database {
+    let mut store = Database::open_in_memory().unwrap();
     ingest(&mut store, june(1), FEED);
     store
 }
 
 /// Ingest `jsonl` as one revision at `at`.
-pub fn ingest(store: &mut SemanticStore, at: DateTime<Utc>, jsonl: &str) {
-    ingest_reader(
-        store.db_mut(),
-        Cursor::new(jsonl),
-        &IngestOptions::new("test", at),
-    )
-    .unwrap();
+pub fn ingest(store: &mut Database, at: DateTime<Utc>, jsonl: &str) {
+    ingest_reader(store, Cursor::new(jsonl), &IngestOptions::new("test", at)).unwrap();
 }

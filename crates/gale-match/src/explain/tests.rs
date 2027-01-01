@@ -2,7 +2,7 @@
 //! Brooklyn, next door to P.S. 11, and bumps Alice to P.S. 42.
 
 use gale_engine::{Proposer, RejectionReason};
-use gale_semantic::{HashEmbedder, SemanticStore};
+use gale_store::Database;
 
 use super::*;
 use crate::fixtures;
@@ -14,14 +14,14 @@ const BOB_MOVES: &str = r#"
 {"type":"attr","node":"app:bob","key":"lon","value":-73.98}
 "#;
 
-fn run(store: &mut SemanticStore, proposer: Proposer) -> RunId {
+fn run(store: &mut Database, proposer: Proposer) -> RunId {
     let request = MatchRequest {
         as_of: AsOf::Latest,
         proposer,
         policy: MatchPolicy::doe_default(),
         options: BuildOptions::default(),
     };
-    run_match(store, &HashEmbedder::default(), &request, fixtures::june(3))
+    run_match(store, &request, fixtures::june(3))
         .unwrap()
         .run
         .id
@@ -37,7 +37,7 @@ fn alice_was_displaced_from_ps_11_by_bob_and_fell_through_to_ps_42() {
     fixtures::ingest(&mut store, fixtures::june(2), BOB_MOVES);
     let run = run(&mut store, Proposer::Applicants);
 
-    let why = explain(store.db(), run, "app:alice").unwrap();
+    let why = explain(&store, run, "app:alice").unwrap();
     assert_eq!(why.side, Side::Applicant);
     assert_eq!(why.label, "Alice");
     assert_eq!(why.matched, [id("vac:24Q042:001")]);
@@ -84,7 +84,7 @@ fn when_schools_propose_ps_11_is_turned_down_by_bob_for_ps_42_then_hires_alice()
     let mut store = fixtures::store();
     let run = run(&mut store, Proposer::Employers);
 
-    let why = explain(store.db(), run, "vac:15K011:001").unwrap();
+    let why = explain(&store, run, "vac:15K011:001").unwrap();
     assert_eq!(why.side, Side::Vacancy);
     assert_eq!(why.seats, Some(1));
     assert_eq!(why.matched, [id("app:alice")]);
@@ -168,7 +168,7 @@ fn someone_not_in_the_run_cannot_be_explained() {
     let mut store = fixtures::store();
     let run = run(&mut store, Proposer::Applicants);
     assert!(matches!(
-        explain(store.db(), run, "app:zed"),
+        explain(&store, run, "app:zed"),
         Err(MatchError::NotInRun { .. })
     ));
 }

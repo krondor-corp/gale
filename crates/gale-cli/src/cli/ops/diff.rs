@@ -5,7 +5,7 @@ use std::fmt;
 use async_trait::async_trait;
 use clap::Args;
 use gale_match::{diff_runs, CauseLink, MatchError, MoveKind, RunDiff, RunId, TraitChange};
-use gale_semantic::SemanticStore;
+use gale_store::Database;
 
 use crate::cli::op::Op;
 use crate::cli::ops::match_cmd::render;
@@ -36,17 +36,17 @@ pub enum DiffError {
 
 #[async_trait]
 impl Op for Diff {
-    type Context = SemanticStore;
+    type Context = Database;
     type Output = DiffOutput;
     type Error = DiffError;
 
-    async fn build_context(&self) -> Result<SemanticStore, Self::Error> {
+    async fn build_context(&self) -> Result<Database, Self::Error> {
         Ok(open_match_store()?)
     }
 
-    async fn run(&self, store: SemanticStore) -> Result<Self::Output, Self::Error> {
+    async fn run(&self, store: Database) -> Result<Self::Output, Self::Error> {
         Ok(DiffOutput {
-            diff: diff_runs(store.db(), self.a, self.b)?,
+            diff: diff_runs(&store, self.a, self.b)?,
         })
     }
 }

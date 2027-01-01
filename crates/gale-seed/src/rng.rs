@@ -71,27 +71,6 @@ impl Stream {
             .0
     }
 
-    /// A Poisson count with mean `lambda` (Knuth's method; small means only).
-    pub fn poisson(&mut self, lambda: f64) -> usize {
-        if lambda <= 0.0 {
-            return 0;
-        }
-        let floor = (-lambda).exp();
-        let (mut k, mut p) = (0, self.unit());
-        while p > floor {
-            k += 1;
-            p *= self.unit();
-        }
-        k
-    }
-
-    /// A standard Gumbel draw (location 0, scale 1): the logit's taste noise.
-    pub fn gumbel(&mut self) -> f64 {
-        // Shift by half a step so u is strictly inside (0, 1).
-        let u = self.unit() + 0.5 / (1u64 << 53) as f64;
-        -(-u.ln()).ln()
-    }
-
     /// An exponential draw with the given median.
     pub fn exponential(&mut self, median: f64) -> f64 {
         // 1 - unit() is in (0, 1], so ln never sees 0.
@@ -128,21 +107,6 @@ mod tests {
         let math = (0..n).filter(|_| *rng.weighted(&items) == "math").count();
         let share = math as f64 / n as f64;
         assert!((share - 0.75).abs() < 0.02, "math share {share}");
-    }
-
-    #[test]
-    fn poisson_and_gumbel_draws_have_their_means() {
-        // Two new applicants a day on average; Gumbel noise averages Euler's γ.
-        let mut rng = Stream::new(5, "test");
-        let n = 20_000;
-        let poisson = (0..n).map(|_| rng.poisson(2.0)).sum::<usize>() as f64 / n as f64;
-        assert!((poisson - 2.0).abs() < 0.05, "poisson mean {poisson}");
-        let gumbel = (0..n).map(|_| rng.gumbel()).sum::<f64>() / n as f64;
-        assert!(
-            (gumbel - std::f64::consts::EULER_GAMMA).abs() < 0.03,
-            "gumbel mean {gumbel}"
-        );
-        assert_eq!(rng.poisson(0.0), 0);
     }
 
     #[test]

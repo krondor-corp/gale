@@ -5,7 +5,7 @@ use std::fmt;
 use async_trait::async_trait;
 use clap::Args;
 use gale_match::{explain, Explanation, MatchError, ProposalOutcome, RunId, Side};
-use gale_semantic::SemanticStore;
+use gale_store::Database;
 
 use crate::cli::op::Op;
 use crate::cli::ops::match_cmd::render;
@@ -36,17 +36,17 @@ pub enum ExplainError {
 
 #[async_trait]
 impl Op for Explain {
-    type Context = SemanticStore;
+    type Context = Database;
     type Output = ExplainOutput;
     type Error = ExplainError;
 
-    async fn build_context(&self) -> Result<SemanticStore, Self::Error> {
+    async fn build_context(&self) -> Result<Database, Self::Error> {
         Ok(open_match_store()?)
     }
 
-    async fn run(&self, store: SemanticStore) -> Result<Self::Output, Self::Error> {
+    async fn run(&self, store: Database) -> Result<Self::Output, Self::Error> {
         Ok(ExplainOutput {
-            explanation: explain(store.db(), self.run, &self.participant)?,
+            explanation: explain(&store, self.run, &self.participant)?,
         })
     }
 }

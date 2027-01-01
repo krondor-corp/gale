@@ -62,7 +62,7 @@ impl Database {
     }
 
     /// Borrow the underlying SQLite connection (used by extension crates such
-    /// as `gale-semantic` that share the same SQLite database file).
+    /// as `gale-match` that share the same SQLite database file).
     pub fn conn(&self) -> &Connection {
         &self.conn
     }
@@ -92,16 +92,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("gale.db");
 
-        // Opening creates the file, enables WAL mode, and applies every migration (schema v3).
+        // Opening creates the file, enables WAL mode, and applies every migration (schema v1).
         let db = Database::open(&path).unwrap();
         assert_eq!(db.journal_mode().unwrap().to_lowercase(), "wal");
-        assert_eq!(db.schema_version().unwrap(), 3);
+        assert_eq!(db.schema_version().unwrap(), 1);
         drop(db);
 
         // Re-opening is idempotent and leaves schema version intact.
         let db = Database::open_existing(&path).unwrap();
         assert_eq!(db.journal_mode().unwrap().to_lowercase(), "wal");
-        assert_eq!(db.schema_version().unwrap(), 3);
+        assert_eq!(db.schema_version().unwrap(), 1);
     }
 
     #[test]

@@ -39,7 +39,7 @@
     <ul>
       <li><strong>Keeps a trait graph.</strong> Applicants, schools, vacancies and their traits go into a time-versioned SQLite graph. Every change is a revision, so you can ask what the graph looked like at any past moment.</li>
       <li><strong>Knows the domain.</strong> NYSED certificate titles, the real NYC school list, and data-driven eligibility rules (license area, grade band, clearance, certificate validity) act as hard filters.</li>
-      <li><strong>Finds similar nodes.</strong> Free-text traits get embeddings in <code>sqlite-vec</code>, combined with shared graph neighbors.</li>
+      <li><strong>Builds preferences.</strong> Each side scores the eligible counterparts as a weighted sum of typed traits under a TOML policy, and the scores become strict ranked lists.</li>
       <li><strong>Matches.</strong> A pure engine runs many-to-one deferred acceptance with either side proposing, checks stability, and diffs two matchings.</li>
     </ul>
   </div>
@@ -51,7 +51,8 @@
   <tbody>
     <tr><td><code>gale-store</code></td><td>The time-versioned SQLite trait graph and JSONL ingest</td></tr>
     <tr><td><code>gale-doe</code></td><td>NYC DOE teacher hiring: schools, certificates, vacancies, eligibility rules</td></tr>
-    <tr><td><code>gale-semantic</code></td><td>Embeddings over free-text traits; semantic and graph similarity</td></tr>
+    <tr><td><code>gale-match</code></td><td>Preferences from the graph, engine runs pinned to a revision, stored runs, explain and diff</td></tr>
+    <tr><td><code>gale-seed</code></td><td>Deterministic mock NYC hiring worlds and planted scenarios with known right answers</td></tr>
     <tr><td><code>gale-engine</code></td><td>Pure deferred acceptance, stability check and diff. No IO</td></tr>
     <tr><td><code>gale-cli</code></td><td>The <code>gale</code> binary</td></tr>
     <tr><td><code>gale-wasm</code></td><td>The in-browser simulator on this site: <code>gale-engine</code> compiled to WebAssembly</td></tr>
@@ -65,8 +66,9 @@ gale db init                                   # create $GALE_HOME/gale.db
 gale ingest feed.jsonl --schema doe            # nodes, edges and traits, as one revision
 gale trait set alice prefers ps-11 --weight 0.9
 gale graph show alice --as-of 2026-03-01T00:00:00Z
-gale similar alice --kind vacancy -k 10</code></pre>
-<p class="small muted">Status: in progress. The store, the NYC DOE domain, the semantic layer and the engine are in; <code>gale match</code> and <code>gale seed</code> come next. Meanwhile, the <a href="simulator.html">simulator</a> runs the engine on synthetic worlds in your browser.</p>
+gale match                                     # build preferences, run deferred acceptance, store the run
+gale explain 1 alice                           # why alice got what she got</code></pre>
+<p class="small muted">Status: in progress. The store, the NYC DOE domain, the engine, <code>gale match</code> and <code>gale seed</code> are in. The <a href="simulator.html">simulator</a> runs the engine on synthetic worlds in your browser.</p>
 
 <div class="grid2">
   <div class="card"><h3 style="margin-top:0"><a href="how.html">How deferred acceptance works →</a></h3><p class="small muted" style="margin:0">Step through four teachers and three schools, with either side proposing.</p></div>

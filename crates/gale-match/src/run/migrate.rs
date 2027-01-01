@@ -1,7 +1,7 @@
 //! Append-only schema migrations for the match-run tables.
 //!
 //! The tables live in the same SQLite file as the trait graph, with their
-//! own version table (`match_schema_migrations`), as `gale-semantic` does.
+//! own version table (`match_schema_migrations`).
 
 use chrono::Utc;
 use gale_store::{format_timestamp, Database};
