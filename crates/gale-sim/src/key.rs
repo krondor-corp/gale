@@ -1,6 +1,6 @@
 //! What identifies a Monte Carlo run, so its results can be stored and
 //! looked up: a hash of the world, an id of the policy, the seed, the number
-//! of draws, and the engine version.
+//! of draws, whether welfare-max was solved for, and the engine version.
 //!
 //! Both hashes are FNV-1a over an explicit byte encoding, so they are the
 //! same on every platform and Rust version (unlike `std`'s `DefaultHasher`).
@@ -20,17 +20,21 @@ pub struct RunKey {
     pub policy_id: String,
     pub seed: u64,
     pub draws: u32,
+    /// Whether each draw solved for welfare-max. Without it the summary has
+    /// no welfare-max, so a run with it and one without are different runs.
+    pub welfare_max: bool,
     /// `gale-engine`'s crate version.
     pub engine_version: String,
 }
 
 impl RunKey {
-    pub fn new(world: &World, policy: &Policy, seed: u64, draws: u32) -> Self {
+    pub fn new(world: &World, policy: &Policy, seed: u64, draws: u32, welfare_max: bool) -> Self {
         Self {
             world_hash: world_hash(world),
             policy_id: policy_id(policy),
             seed,
             draws,
+            welfare_max,
             engine_version: gale_engine::VERSION.to_string(),
         }
     }
@@ -160,27 +164,37 @@ mod tests {
 
     #[test]
     fn the_same_world_and_policy_give_the_same_key() {
-        let a = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100);
-        let b = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100);
+        let a = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
+        let b = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
         assert_eq!(a, b);
         assert_eq!(a.engine_version, gale_engine::VERSION);
     }
 
     #[test]
     fn a_second_seat_at_ps_11_or_an_hts_bonus_changes_the_key() {
-        let base = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100);
+        let base = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
 
         let mut bigger = ps_11_alone();
         bigger.seats[0] = 2;
         assert_ne!(
-            RunKey::new(&bigger, &Policy::default(), 7, 100).world_hash,
+            RunKey::new(&bigger, &Policy::default(), 7, 100, true).world_hash,
             base.world_hash
         );
 
         let bonus = Policy::default().with(&PolicyDelta(vec![Override::HtsBonus(1.0)]));
         assert_ne!(
-            RunKey::new(&ps_11_alone(), &bonus, 7, 100).policy_id,
+            RunKey::new(&ps_11_alone(), &bonus, 7, 100, true).policy_id,
             base.policy_id
         );
+    }
+
+    #[test]
+    fn skipping_welfare_max_changes_the_key_but_not_the_world_or_policy() {
+        let with = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, true);
+        let without = RunKey::new(&ps_11_alone(), &Policy::default(), 7, 100, false);
+
+        assert_ne!(with, without);
+        assert_eq!(with.world_hash, without.world_hash);
+        assert_eq!(with.policy_id, without.policy_id);
     }
 }

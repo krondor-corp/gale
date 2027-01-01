@@ -15,22 +15,33 @@ const PER_TEACHER: usize = 20;
 fn bench_nyc_sized_market(c: &mut Criterion) {
     let world = common::synthetic_world(TEACHERS, SCHOOLS, PER_TEACHER, 2027);
     let policy = Policy::default().with(&PolicyDelta(vec![Override::HtsBonus(1.0)]));
-    let runner = |draws, jobs| MonteCarlo {
+    let runner = |draws, jobs, welfare_max| MonteCarlo {
         jobs,
+        welfare_max,
         ..MonteCarlo::new(7, draws)
     };
 
     let mut group = c.benchmark_group("monte_carlo_70k_teachers_1800_schools_20_each");
     group.sample_size(10);
 
-    // One draw: noise, instance, both DA runs, both stability checks, metrics.
+    // One draw without welfare-max: noise, instance, both DA runs, both
+    // stability checks, metrics.
     group.bench_function("1_draw_1_job", |b| {
-        b.iter(|| runner(1, 1).run(black_box(&world), &policy).unwrap());
+        b.iter(|| runner(1, 1, false).run(black_box(&world), &policy).unwrap());
     });
 
-    // 24 draws spread over every CPU.
+    // 24 draws without welfare-max, spread over every CPU.
     group.bench_function("24_draws_all_jobs", |b| {
-        b.iter(|| runner(24, 0).run(black_box(&world), &policy).unwrap());
+        b.iter(|| {
+            runner(24, 0, false)
+                .run(black_box(&world), &policy)
+                .unwrap()
+        });
+    });
+
+    // One draw with welfare-max too: about a minute per iteration.
+    group.bench_function("1_draw_1_job_welfare_max", |b| {
+        b.iter(|| runner(1, 1, true).run(black_box(&world), &policy).unwrap());
     });
 
     group.finish();

@@ -275,7 +275,7 @@ proptest! {
 
         // --- One noiseless comparison ---
         let c = Comparison::run(&world, &Policy::default()).unwrap();
-        let best = c.welfare_max.welfare_normalized;
+        let best = c.welfare_max.as_ref().unwrap().welfare_normalized;
         prop_assert!(best >= c.applicant_opt.welfare_normalized - slack);
         prop_assert!(best >= c.school_opt.welfare_normalized - slack);
         prop_assert_eq!(c.applicant_opt.blocking_pairs, 0.0);
@@ -285,9 +285,10 @@ proptest! {
         // on average too ---
         let runner = MonteCarlo { jobs: 1, ..MonteCarlo::new(seed, 3) };
         let s = runner.run(&world, &Policy::default()).unwrap().summary;
-        let best = s.welfare_max.welfare_normalized.mean;
+        let w = s.welfare_max.as_ref().unwrap();
+        let best = w.welfare_normalized.mean;
         prop_assert!(best >= s.applicant_opt.welfare_normalized.mean - slack);
         prop_assert!(best >= s.school_opt.welfare_normalized.mean - slack);
-        prop_assert!(s.welfare_max.blocking_pairs.mean >= 0.0);
+        prop_assert!(w.blocking_pairs.mean >= 0.0);
     }
 }

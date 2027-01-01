@@ -99,7 +99,7 @@ fn welfare_max_gives_bob_the_seat_that_stability_gives_alice() {
 
     // The side-by-side comparison counts it.
     let comparison = Comparison::run(&world, &Policy::default()).unwrap();
-    assert_eq!(comparison.welfare_max.blocking_pairs, 1.0);
+    assert_eq!(comparison.welfare_max.unwrap().blocking_pairs, 1.0);
     assert_eq!(comparison.applicant_opt.blocking_pairs, 0.0);
 }
 
