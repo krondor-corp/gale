@@ -14,10 +14,9 @@ make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
 make refresh-data             # Re-fetch and rebuild vendored CSVs in data/
-make site                     # Build the GitHub Pages site (wasm + static files) into site/dist
+make site                     # Build the GitHub Pages site (static files) into site/dist
 make site-data                # Re-export the playground's prepared matchings (site/src/playground)
 make site-serve               # Serve site/dist at http://localhost:8000
-make site-check               # Check the wasm build against the native fixed-seed fixture
 make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
 make install                  # Release install into ~/.cargo/bin
 make uninstall                # Remove ~/.cargo/bin/gale
@@ -34,8 +33,7 @@ crates/
 ├── gale-match/    # Preferences from the graph, engine runs pinned to a revision, stored runs, explain, diff, compare
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 ├── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits, eligibility)
-├── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`) and planted scenarios (`gale seed scenario`)
-└── gale-wasm/     # The site's simulator: synthetic NYC world + gale-engine, for wasm32
+└── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`) and planted scenarios (`gale seed scenario`)
 
 data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md), seed distributions
 scripts/           # Utility scripts, run with uv (`uv run scripts/…`): `refresh-data.py` + `nysed_staff.py` (refresh needs `mdb-export` from mdbtools)
@@ -53,11 +51,9 @@ The comparison (`gale_match::compare`): the same pinned market filled by deferre
 
 Mock data (`gale-seed`): schools sampled from the skeleton (with coordinates, enrolment and Economic Need Index), vacancies weighted toward SWD, bilingual and STEM, applicants drawn from `data/seed/dist.toml`, and template statements. One ChaCha8 stream per purpose seeded from `(seed, name)`, sequential ids, sorted output and dates from `--asof` make the output byte-identical per seed; a committed hash test guards it. It also writes `truth.json`, the planted utility coefficients, whose feature names are defined in `gale_seed::features`; the DOE default policy's weights are those coefficients. `gale_seed::scenarios` holds the planted scenarios, one file each in `crates/gale-seed/src/scenarios/`: 5–22 hand-written ingest rows, an `expect.json` (as-of, who is matched where, who is not, ineligible pairs with a `gale_doe::Reason` kind, open vacancies with their `OpenReason`, stability) and a `truth.json` of the planted ranked lists (`teacher_prefs`, `school_prefs`); `gale-match`'s `tests/scenarios.rs` is the golden test that matches each from either side and checks all three.
 
-The site (`gale-wasm`): ports the `docs/sim/prototype` generator (synthetic applicants, real schools embedded from `data/nyc/schools.csv`, rough rules of its own), runs the real `gale-engine` on it, and exports `simulate(params)` through `wasm-bindgen`. It depends only on `gale-engine`, because `gale-store`'s bundled SQLite does not build for `wasm32`. Its fixed-seed numbers live in `crates/gale-wasm/tests/fixed_seed.json`, checked natively by `make test` and in wasm by `make site-check`.
-
 The playground (`site/src/playground.html`, `playground.js`): reads JSON prepared by `site/scripts/playground.sh` (seed → ingest → `gale --plain compare`, per world) and committed under `site/src/playground/`. It computes nothing itself. Run `make site-data` after changing the engine, the policy or the seed data.
 
-Removed on 2027-01-01 to keep the codebase small, and recoverable from git history (the commit before "Simplify gale"): the semantic layer (`gale-semantic`: embeddings, `gale embed`, `gale similar`, the Jaccard and cosine score terms), the simulation layer (`gale-sim`: Monte Carlo, welfare-max, sweeps, the conditional logit estimator, the survival baseline, `gale sim`), hiring-history events (`gale history`, `hist_event`) and the hiring-calendar feed (`gale seed feed`).
+Removed on 2027-01-01 to keep the codebase small, and recoverable from git history (the commit before "Simplify gale"): the semantic layer (`gale-semantic`: embeddings, `gale embed`, `gale similar`, the Jaccard and cosine score terms), the simulation layer (`gale-sim`: Monte Carlo, welfare-max, sweeps, the conditional logit estimator, the survival baseline, `gale sim`), hiring-history events (`gale history`, `hist_event`) the hiring-calendar feed (`gale seed feed`), and the site's WebAssembly simulator and results pages with their separate generator (`gale-wasm`, `docs/sim`), which the playground replaces.
 
 ## CLI
 

@@ -1,55 +1,9 @@
-//! Native reference tests: the fixed-seed numbers the WebAssembly build must
-//! reproduce, and the 4×3 example the site's walkthrough animates.
+//! The 4×3 example the site's "How it works" page animates
+//! (`site/src/how.js`), checked against the engine.
 
 use gale_engine::{
     deferred_acceptance_with_trace, diff, is_stable, ApplicantId, EmployerId, Instance, Proposer,
 };
-use gale_wasm::{simulate, simulate_json, SimParams};
-use serde_json::Value;
-
-/// Params and expected summary shared with `site/scripts/check-wasm.mjs`, which
-/// runs the same world through the WebAssembly build in Node.
-const FIXTURE: &str = include_str!("fixed_seed.json");
-
-#[test]
-fn seed_7_with_1000_applicants_matches_the_fixture_the_wasm_check_uses() {
-    // Given the 1,000-applicant world with seed 7, default shares and policies
-    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
-    let params: SimParams = serde_json::from_value(fixture["params"].clone()).unwrap();
-
-    // When it runs natively
-    let result = simulate(&params).unwrap();
-
-    // Then every pinned summary number matches, field by field
-    let summary = serde_json::to_value(&result.summary).unwrap();
-    for (field, expected) in fixture["summary"].as_object().unwrap() {
-        assert_eq!(&summary[field], expected, "summary.{field}");
-    }
-    assert_eq!(result.assignments.len(), 1_000);
-}
-
-#[test]
-fn the_json_boundary_returns_exactly_what_the_native_call_does() {
-    // Given the fixture params as the JSON string the browser sends
-    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
-    let params_json = fixture["params"].to_string();
-    let params: SimParams = serde_json::from_str(&params_json).unwrap();
-
-    // When it goes through `simulate_json`, as `simulate` in wasm does
-    let via_json = simulate_json(&params_json).unwrap();
-
-    // Then the bytes are the native result's, serialized
-    let native = serde_json::to_string(&simulate(&params).unwrap()).unwrap();
-    assert_eq!(via_json, native);
-}
-
-#[test]
-fn an_empty_or_null_request_runs_the_defaults() {
-    let defaults = serde_json::to_string(&simulate(&SimParams::default()).unwrap()).unwrap();
-    assert_eq!(simulate_json("").unwrap(), defaults);
-    assert_eq!(simulate_json("null").unwrap(), defaults);
-    assert_eq!(simulate_json("{}").unwrap(), defaults);
-}
 
 #[test]
 fn four_by_three_site_walkthrough_matches_gale_engine_for_both_proposers() {

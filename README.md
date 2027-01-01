@@ -60,7 +60,6 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL, and planted scenarios with known right answers |
-| `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
 
 ## Development
 
@@ -77,21 +76,21 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
 | `make site-data` | Re-export the playground's prepared matchings into `site/src/playground` (needs `jq`) |
-| `make site` / `make site-serve` / `make site-check` | Build the site into `site/dist` / serve it / check the wasm build against the native fixture |
+| `make site` / `make site-serve` | Copy the site into `site/dist` / serve it |
 | `make clean` | `cargo clean` and remove `site/dist` |
 
 ## Site
 
-The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`. Its **playground** reads matchings prepared by the real CLI: `site/scripts/playground.sh` seeds each world (four planted scenarios and two mock NYC worlds), ingests it, and saves `gale --plain compare` as JSON under `site/src/playground/`, which is committed. The page shows the matched and random outcomes side by side, and each teacher's and vacancy's ranked list. The older simulator page runs `gale-engine` as WebAssembly (`crates/gale-wasm`) on a separate synthetic generator. It needs `wasm-pack` and the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`. Its **playground** reads matchings prepared by the real CLI: `site/scripts/playground.sh` seeds each world (four planted scenarios and two mock NYC worlds), ingests it, and saves `gale --plain compare` as JSON under `site/src/playground/`, which is committed. The page shows the matched and random outcomes side by side, and each teacher's and vacancy's ranked list. The "How it works" page steps through a four-teacher example that `crates/gale-engine/tests/site_walkthrough.rs` checks against the engine.
 
 ```bash
-make site          # build the wasm package and the site into site/dist
+make site-data     # re-export the playground's matchings (needs jq)
+make site          # copy the site into site/dist
 make site-serve    # serve site/dist at http://localhost:8000 (SITE_PORT=… to change)
-make site-check    # run the wasm build in Node: compare with the native fixed-seed fixture, time 1,000 applicants
 ```
 
 `site/pages.yml.example` is the GitHub Actions workflow that builds the site with `make site` and deploys it with `actions/deploy-pages` on pushes to `main`; it goes in `.github/workflows/pages.yml`.
 
 Contributor and agent docs are in [`AGENTS.md`](AGENTS.md) and [`docs/patterns/`](docs/patterns/index.md).
 
-The live site is served by GitHub Pages from `docs/` on `main`: https://krondor-corp.github.io/gale/. After changing the site or the engine, run `make pages` and commit `docs/` in the same PR.
+The live site is served by GitHub Pages from `docs/` on `main`: https://krondor-corp.github.io/gale/. After changing the site or the engine, run `make site-data` and `make pages` and commit `docs/` in the same PR.

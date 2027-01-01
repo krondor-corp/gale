@@ -89,30 +89,7 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .table-wrap { overflow-x: auto; max-height: 32rem; overflow-y: auto; border: 1px solid var(--rule); background: var(--card); }
 .table-wrap thead th { position: sticky; top: 0; background: var(--card); box-shadow: 0 1px 0 var(--rule); }
 
-/* Stat tiles */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; margin: 0.75rem 0 1rem; }
-.tile { border: 1px solid var(--rule); background: var(--card); padding: 0.5rem 0.7rem; }
-.tile .v { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.tile .k { font-size: 0.8rem; color: var(--muted); }
-
-/* Charts */
-.chart { position: relative; }
-.chart svg { display: block; max-width: 100%; height: auto; overflow: visible; }
-.chart svg text { fill: var(--ink); font-size: 12px; }
-.chart svg text.axis { fill: var(--muted); font-size: 11px; }
-.chart svg line.grid { stroke: var(--rule); }
-.chart svg .hit { fill: transparent; }
-.chart svg .row:hover .hit { fill: var(--faint); }
-.legend { display: flex; gap: 1rem; font-size: 0.87rem; margin: 0.25rem 0; }
-.legend span::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.35rem; vertical-align: -1px; background: var(--c); border-radius: 2px; }
-.tooltip {
-  position: absolute; pointer-events: none; background: var(--card); color: var(--ink); border: 1px solid var(--ink);
-  padding: 0.3rem 0.5rem; font-size: 0.8rem; line-height: 1.35; white-space: nowrap; z-index: 3; display: none;
-}
-
-/* Simulator */
-.sim-layout { display: grid; grid-template-columns: 17rem 1fr; gap: 1.5rem; align-items: start; }
-@media (max-width: 52rem) { .sim-layout { grid-template-columns: 1fr; } }
+/* Controls */
 .controls { position: sticky; top: 3.6rem; border: 1px solid var(--rule); background: var(--card); padding: 0.8rem 0.9rem; }
 .controls label { display: block; font-size: 0.87rem; margin: 0.55rem 0 0.1rem; }
 .controls label output { float: right; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -142,7 +119,6 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .key { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; }
 .key i { display: inline-block; width: 1.4rem; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 0.3rem; }
 .key i.dash { border-top-style: dashed; }
-.sim-layout > div { min-width: 0; }
 #assignments td, #diff-table td, .table-wrap td { white-space: nowrap; }
 .figures { max-width: 48rem; }
 

@@ -7,7 +7,6 @@ members = [
     "crates/gale-match",
     "crates/gale-seed",
     "crates/gale-store",
-    "crates/gale-wasm",
 ]
 
 [workspace.package]
@@ -36,10 +35,6 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # Storage
 rusqlite = { version = "0.32", features = ["bundled"] }
-
-# WebAssembly (gale-wasm, wasm32 only)
-js-sys = "0.3"
-wasm-bindgen = "0.2"
 
 # Seeded mock worlds (gale-seed pins its own rand_chacha 0.9 to keep its committed hashes)
 sha2 = "0.10"

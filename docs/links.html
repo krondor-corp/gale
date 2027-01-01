@@ -17,8 +17,6 @@
       <a href="index.html">What gale is</a>
       <a href="how.html">How it works</a>
       <a href="playground.html">Playground</a>
-      <a href="results.html">Results</a>
-      <a href="simulator.html">Simulator</a>
       <a href="links.html" aria-current="page">Repo &amp; docs</a>
     </nav>
     <button id="theme-toggle" type="button">Dark</button>
@@ -41,7 +39,6 @@
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/README.md">README</a></td><td>Install, CLI usage, crates, make targets</td></tr>
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/docs/doe.md"><code>docs/doe.md</code></a></td><td>The NYC DOE teacher-hiring model, eligibility rules table, <code>--schema doe</code> vocabulary, sources and assumptions</td></tr>
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/docs/ingest.md"><code>docs/ingest.md</code></a></td><td>The JSONL ingest format, revisions and idempotency</td></tr>
-    <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/docs/sim/README.md"><code>docs/sim/README.md</code></a></td><td>The preliminary simulations and how to reproduce them</td></tr>
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/data/SOURCES.md"><code>data/SOURCES.md</code></a></td><td>Where the vendored NYC school list and NYSED certificate titles come from</td></tr>
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/docs/patterns/index.md"><code>docs/patterns/</code></a></td><td>Conventions, the CLI's Op pattern, and what "done" means</td></tr>
     <tr><td><a href="https://github.com/krondor-corp/gale/blob/main/AGENTS.md"><code>AGENTS.md</code></a></td><td>The contributor and agent guide</td></tr>
@@ -49,8 +46,9 @@
 </table>
 
 <h2>This site</h2>
-<p>Plain HTML, CSS and JavaScript in <code>site/</code>, with charts drawn by hand in SVG. The simulator is <code>crates/gale-wasm</code>, built with <code>wasm-pack</code>. Build and serve it locally:</p>
-<pre><code>make site          # wasm package + site into site/dist
+<p>Plain HTML, CSS and JavaScript in <code>site/</code>, with no build step beyond copying files. The playground reads JSON exported by <code>gale --plain compare</code>. Build and serve it locally:</p>
+<pre><code>make site-data     # re-export the playground's matchings (needs jq)
+make site          # copy the site into site/dist
 make site-serve    # http://localhost:8000</code></pre>
 
 <h2>Background</h2>

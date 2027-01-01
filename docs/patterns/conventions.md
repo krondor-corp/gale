@@ -25,7 +25,6 @@ Each crate has one job. Dependencies point toward the engine: `gale-engine` depe
 | `gale-seed` | Deterministic mock worlds: distributions (`data/seed/dist.toml`), template text, ingest JSONL, planted truth; planted scenarios | Wall-clock time, unseeded randomness, terminal output |
 | `gale-match` | Preference building from the graph (eligibility, then typed traits under a TOML policy), engine runs pinned to a store revision, stored runs (`match_*` tables), explain, diff, and the comparison with a random draw among the qualified | Terminal output, domain rules (those live in `gale-doe`) |
 | `gale-cli` | The `gale` binary: args, ops, presentation | Business logic that belongs in the crates above |
-| `gale-wasm` | The site's simulator: a synthetic NYC world matched by `gale-engine`, exported through `wasm-bindgen` | Dependencies that do not build for `wasm32-unknown-unknown` (`gale-store`, `gale-doe`); IO |
 
 Keep `gale-engine` pure so it is deterministic and trivially testable: it takes preferences in and returns a matching. Anything that reads the world (the store, the clock, randomness) happens outside it and is passed in.
 

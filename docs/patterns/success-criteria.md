@@ -17,7 +17,7 @@ make check   # cargo fmt --check + clippy -D warnings + cargo check
 make test    # cargo test --workspace
 ```
 
-If you touched `crates/gale-wasm` or `site/`, also run `make site && make site-check`: the wasm build must reproduce the native fixed-seed fixture.
+If you touched the engine, the policy, the seed data or `site/`, also run `make site-data && make pages` and commit `docs/`: the playground shows prepared matchings, so they must be re-exported.
 
 Which is, spelled out:
 

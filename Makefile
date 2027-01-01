@@ -70,18 +70,15 @@ fmt-check: ## Check code formatting
 refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
 	uv run --no-project scripts/refresh-data.py
 
-# The site: static files in site/src, the simulator from crates/gale-wasm.
+# The site: static files in site/src; the playground's data is prepared by `make site-data`.
 SITE_DIST := site/dist
 SITE_PORT ?= 8000
 
 .PHONY: site
-site: ## Build the GitHub Pages site (wasm package + static files) into site/dist
+site: ## Build the GitHub Pages site (static files) into site/dist
 	rm -rf $(SITE_DIST)
-	mkdir -p $(SITE_DIST)/img
-	wasm-pack build crates/gale-wasm --target web --release --no-pack --out-dir $(CURDIR)/$(SITE_DIST)/pkg
-	rm -f $(SITE_DIST)/pkg/.gitignore
+	mkdir -p $(SITE_DIST)
 	cp -r site/src/* $(SITE_DIST)/
-	cp docs/sim/*.svg $(SITE_DIST)/img/
 	touch $(SITE_DIST)/.nojekyll
 	@echo "Built $(SITE_DIST). Serve it with 'make site-serve'."
 
@@ -97,13 +94,9 @@ site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
 
 .PHONY: pages
 pages: site ## Publish the built site into docs/ (served by GitHub Pages from main:/docs); commit the result
-	rm -rf docs/pkg docs/img docs/playground docs/*.html docs/*.js docs/*.css
+	rm -rf docs/playground docs/*.html docs/*.js docs/*.css
 	cp -r $(SITE_DIST)/* docs/
 	touch docs/.nojekyll
-
-.PHONY: site-check
-site-check: ## Check the wasm build against the native fixed-seed fixture and time 1,000 applicants
-	node site/scripts/check-wasm.mjs $(SITE_DIST)/pkg
 
 .PHONY: clean
 clean: ## Clean cargo build artifacts and site/dist

@@ -602,18 +602,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gale-wasm"
-version = "0.1.0"
-dependencies = [
- "gale-engine",
- "js-sys",
- "serde",
- "serde_json",
- "thiserror",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

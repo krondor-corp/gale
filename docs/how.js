@@ -1,5 +1,5 @@
 // The 4×3 deferred-acceptance walkthrough. The rounds below are the ones
-// gale-engine produces on this instance; crates/gale-wasm/tests/fixed_seed.rs
+// gale-engine produces on this instance; crates/gale-engine/tests/site_walkthrough.rs
 // checks the final matchings and round counts against the engine.
 
 const T = ["Alice", "Bob", "Carol", "Dave"];

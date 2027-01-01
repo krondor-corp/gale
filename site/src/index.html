@@ -17,8 +17,6 @@
       <a href="index.html" aria-current="page">What gale is</a>
       <a href="how.html">How it works</a>
       <a href="playground.html">Playground</a>
-      <a href="results.html">Results</a>
-      <a href="simulator.html">Simulator</a>
       <a href="links.html">Repo &amp; docs</a>
     </nav>
     <button id="theme-toggle" type="button">Dark</button>
@@ -56,7 +54,6 @@
     <tr><td><code>gale-seed</code></td><td>Deterministic mock NYC hiring worlds and planted scenarios with known right answers</td></tr>
     <tr><td><code>gale-engine</code></td><td>Pure deferred acceptance, stability check and diff. No IO</td></tr>
     <tr><td><code>gale-cli</code></td><td>The <code>gale</code> binary</td></tr>
-    <tr><td><code>gale-wasm</code></td><td>The in-browser simulator on this site: <code>gale-engine</code> compiled to WebAssembly</td></tr>
   </tbody>
 </table>
 
@@ -69,13 +66,11 @@ gale trait set alice prefers ps-11 --weight 0.9
 gale graph show alice --as-of 2026-03-01T00:00:00Z
 gale match                                     # build preferences, run deferred acceptance, store the run
 gale explain 1 alice                           # why alice got what she got</code></pre>
-<p class="small muted">Status: in progress. The store, the NYC DOE domain, the engine, <code>gale match</code> and <code>gale seed</code> are in. The <a href="simulator.html">simulator</a> runs the engine on synthetic worlds in your browser.</p>
+<p class="small muted">Status: in progress. The store, the NYC DOE domain, the engine, <code>gale match</code> and <code>gale seed</code> are in. The <a href="playground.html">playground</a> shows prepared matchings next to a random draw among the qualified.</p>
 
 <div class="grid2">
   <div class="card"><h3 style="margin-top:0"><a href="playground.html">Playground →</a></h3><p class="small muted" style="margin:0">Prepared hiring pools, filled by matching and by a random draw among the qualified, side by side.</p></div>
   <div class="card"><h3 style="margin-top:0"><a href="how.html">How deferred acceptance works →</a></h3><p class="small muted" style="margin:0">Step through four teachers and three schools, with either side proposing.</p></div>
-  <div class="card"><h3 style="margin-top:0"><a href="results.html">Preliminary results →</a></h3><p class="small muted" style="margin:0">Simulated fill rates by license area and borough, and a hard-to-staff incentive.</p></div>
-  <div class="card"><h3 style="margin-top:0"><a href="simulator.html">Simulator →</a></h3><p class="small muted" style="margin:0">Up to 5,000 applicants, matched by the real engine in WebAssembly.</p></div>
   <div class="card"><h3 style="margin-top:0"><a href="links.html">Repo &amp; docs →</a></h3><p class="small muted" style="margin:0">Source, domain model, ingest format and contributor guides.</p></div>
 </div>
 </main>
