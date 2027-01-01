@@ -34,11 +34,15 @@ gale runs list | gale runs show 1               # stored runs
 gale explain 1 app:00042                        # why an applicant (or vacancy) got what it got
 gale diff 1 2                                   # who moved, and which trait changes plausibly caused it
 gale watch [--interval 2]                       # re-run and diff whenever the graph changes
+gale sim run --policy hts.toml --baseline default.toml --draws 200 --seed 7  # Monte Carlo what-if, saved
+gale sim show 1 [--replay]                      # a saved simulation run; --replay reruns it and compares bit for bit
 ```
 
 See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed → match → change a trait → watch/diff. Match weights come from a TOML policy: `--policy <file>`, else `$GALE_HOME/gale.toml`, else the DOE default in [`crates/gale-match/policy/doe.toml`](crates/gale-match/policy/doe.toml).
 
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
+
+`gale sim run` reads the market at `--as-of`, scores every pair under the policy file's match weights (the same TOML format, plus an optional `[sim]` table: `hts_bonus`, `taste_noise`), and runs `--draws` seeded draws of taste noise, each solved three ways: applicant-optimal, school-optimal and welfare-max (`--welfare-weights a,s`). A `--baseline` runs on the same draws and must score pairs the same way. Runs are saved (`--no-save` skips it; `--keep-draws` also stores every matching) and `gale sim show <run> --replay` reruns one from what was stored. See [`docs/sim/README.md`](docs/sim/README.md#gale-sim-run-and-gale-sim-show).
 
 `GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format, [`docs/history.md`](docs/history.md) for hiring-history events and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 

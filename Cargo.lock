@@ -946,6 +946,7 @@ dependencies = [
  "gale-match",
  "gale-seed",
  "gale-semantic",
+ "gale-sim",
  "gale-store",
  "owo-colors",
  "serde",
