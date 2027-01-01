@@ -41,7 +41,7 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
 | `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation; a survival baseline (discrete-time hazard, Kaplan–Meier) for churn |
-| `gale-store` | The SQLite knowledge graph of applicant and employer traits |
+| `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
@@ -57,7 +57,7 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 | `make check` | fmt-check + clippy `-D warnings` + `cargo check` (what CI runs) |
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
-| `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` |
+| `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` (needs `mdb-export` from mdbtools for the NYSED Access databases) |
 | `make ref-fixtures` | Regenerate the statsmodels conditional-logit test fixture (dev-only; needs [uv](https://docs.astral.sh/uv/)) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
