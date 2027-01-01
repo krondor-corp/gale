@@ -1000,11 +1000,13 @@ dependencies = [
 name = "gale-sim"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "gale-engine",
  "nalgebra",
  "rand 0.10.5",
  "rand_chacha 0.10.1",
  "rayon",
+ "serde",
  "serde_json",
  "thiserror 1.0.69",
 ]

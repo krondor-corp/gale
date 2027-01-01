@@ -35,3 +35,6 @@ pub use error::EngineError;
 pub use instance::{ApplicantId, EmployerId, Instance};
 pub use matching::{Matching, Proposer, RejectionReason, RoundStats, TraceEvent};
 pub use stability::{is_stable, BlockingPair, BlockingReason};
+
+/// This engine's crate version, so stored results say which engine made them.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -18,10 +18,16 @@ workspace = true
 [dependencies]
 gale-engine = { path = "../gale-engine" }
 nalgebra = { workspace = true }
-rand = { workspace = true }
 rand_chacha = { workspace = true }
 rayon = { workspace = true }
+serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+rand = { workspace = true }
+criterion = { workspace = true }
 serde_json = { workspace = true }
+
+[[bench]]
+name = "monte_carlo"
+harness = false
