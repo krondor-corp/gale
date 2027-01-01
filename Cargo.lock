@@ -480,6 +480,7 @@ dependencies = [
  "chrono",
  "clap",
  "dirs",
+ "gale-doe",
  "gale-store",
  "owo-colors",
  "serde",
@@ -493,8 +494,12 @@ dependencies = [
 name = "gale-doe"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "csv",
+ "gale-store",
  "serde",
+ "serde_json",
+ "tempfile",
  "thiserror",
 ]
 
