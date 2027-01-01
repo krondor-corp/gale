@@ -15,6 +15,7 @@ use gale_engine::{
 };
 use gale_semantic::{Embedder, SemanticStore};
 use gale_store::ExternalId;
+use rusqlite::TransactionBehavior;
 use serde::Serialize;
 
 use crate::build::{BuildOptions, Preferences};
@@ -194,7 +195,12 @@ fn persist(
     matching: &Matching,
     run: record::NewRun<'_>,
 ) -> Result<RunId, MatchError> {
-    let tx = store.db_mut().conn_mut().transaction()?;
+    // Take the write lock now, so a concurrent writer waits (busy_timeout)
+    // instead of failing when this transaction's first write upgrades it.
+    let tx = store
+        .db_mut()
+        .conn_mut()
+        .transaction_with_behavior(TransactionBehavior::Immediate)?;
     let id = RunRecord::log(&tx, &run)?;
     let app_id = |i: usize| &market.applicants[i].node.external_id;
     let vac_id = |j: usize| &market.vacancies[j].node.external_id;
