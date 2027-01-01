@@ -19,6 +19,9 @@ pub struct World {
     /// Open seats, by school index.
     pub seats: Vec<u32>,
     pub features: Features,
+    /// Scale of the Gumbel taste noise a Monte Carlo draw adds to every
+    /// `u_ij` and `v_ji`; 0 means draws are all alike. Finite, not negative.
+    pub taste_noise: f64,
 }
 
 /// Everything a policy reads to score and filter pairs.
@@ -28,7 +31,9 @@ pub struct Features {
     pub teachers: Vec<TeacherFeatures>,
     /// One per school.
     pub schools: Vec<SchoolFeatures>,
-    /// `pairs[i][j]`: teacher `i` with school `j`.
+    /// `pairs[i]`: the schools teacher `i` could work at, in any order, each
+    /// at most once. A school missing from the list is ineligible, so a
+    /// market of 70k teachers with ~20 schools each stays small.
     pub pairs: Vec<Vec<PairFeatures>>,
 }
 
@@ -54,6 +59,8 @@ pub struct SchoolFeatures {
 /// What a policy knows about one teacher–school pair.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PairFeatures {
+    /// The school's index.
+    pub school: usize,
     /// Whether the teacher may hold a seat at the school at all.
     pub eligibility: Eligibility,
     /// Base utility of the school to the teacher, before policy.
@@ -71,7 +78,9 @@ pub enum Eligibility {
     ByExtension(CertRule),
 }
 
-/// A [`World`] whose vectors disagree on how many teachers or schools there are.
+/// A [`World`] whose vectors disagree on how many teachers or schools there
+/// are, whose pairs name a school twice or one that doesn't exist, or whose
+/// taste noise is not a scale.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum WorldError {
     #[error("{what} has {actual} entries, expected {expected}")]
@@ -81,19 +90,26 @@ pub enum WorldError {
         actual: usize,
     },
 
-    #[error("pair features of teacher {teacher} have {actual} schools, expected {expected}")]
-    PairRowMismatch {
+    #[error("teacher {teacher} lists school {school}, but there are only {schools}")]
+    SchoolOutOfRange {
         teacher: usize,
-        expected: usize,
-        actual: usize,
+        school: usize,
+        schools: usize,
     },
+
+    #[error("teacher {teacher} lists school {school} twice")]
+    DuplicatePair { teacher: usize, school: usize },
+
+    #[error("taste noise must be finite and not negative")]
+    InvalidTasteNoise,
 }
 
 impl World {
     /* Getters */
 
     /// Checks that every per-teacher and per-school vector has one entry per
-    /// participant, and the pair matrix is teachers × schools.
+    /// participant, every pair names an existing school once, and the taste
+    /// noise is a scale.
     pub fn validate(&self) -> Result<(), WorldError> {
         let (n, m) = (self.teachers.len(), self.schools.len());
         let lengths = [
@@ -111,14 +127,24 @@ impl World {
                 });
             }
         }
+        let mut listed_by = vec![usize::MAX; m];
         for (teacher, row) in self.features.pairs.iter().enumerate() {
-            if row.len() != m {
-                return Err(WorldError::PairRowMismatch {
-                    teacher,
-                    expected: m,
-                    actual: row.len(),
-                });
+            for &PairFeatures { school, .. } in row {
+                if school >= m {
+                    return Err(WorldError::SchoolOutOfRange {
+                        teacher,
+                        school,
+                        schools: m,
+                    });
+                }
+                if listed_by[school] == teacher {
+                    return Err(WorldError::DuplicatePair { teacher, school });
+                }
+                listed_by[school] = teacher;
             }
+        }
+        if !(self.taste_noise.is_finite() && self.taste_noise >= 0.0) {
+            return Err(WorldError::InvalidTasteNoise);
         }
         Ok(())
     }
@@ -135,6 +161,7 @@ mod tests {
 
     fn pair() -> PairFeatures {
         PairFeatures {
+            school: 0,
             eligibility: Eligibility::Eligible,
             teacher_value: 1.0,
             school_value: 1.0,
@@ -157,6 +184,7 @@ mod tests {
                 }],
                 pairs: vec![vec![pair()]],
             },
+            taste_noise: 1.0,
         }
     }
 
@@ -180,16 +208,45 @@ mod tests {
     }
 
     #[test]
-    fn alice_missing_her_pair_with_ps_11_is_rejected() {
+    fn alice_with_no_schools_at_all_is_still_a_valid_world() {
         let mut world = alice_and_ps_11();
         world.features.pairs[0].clear();
+        assert_eq!(world.validate(), Ok(()));
+    }
+
+    #[test]
+    fn alice_listing_a_school_that_does_not_exist_is_rejected() {
+        let mut world = alice_and_ps_11();
+        world.features.pairs[0][0].school = 1;
         assert_eq!(
             world.validate(),
-            Err(WorldError::PairRowMismatch {
+            Err(WorldError::SchoolOutOfRange {
                 teacher: 0,
-                expected: 1,
-                actual: 0,
+                school: 1,
+                schools: 1,
             })
         );
+    }
+
+    #[test]
+    fn alice_listing_ps_11_twice_is_rejected() {
+        let mut world = alice_and_ps_11();
+        world.features.pairs[0].push(pair());
+        assert_eq!(
+            world.validate(),
+            Err(WorldError::DuplicatePair {
+                teacher: 0,
+                school: 0,
+            })
+        );
+    }
+
+    #[test]
+    fn negative_or_nan_taste_noise_is_rejected() {
+        for noise in [-1.0, f64::NAN, f64::INFINITY] {
+            let mut world = alice_and_ps_11();
+            world.taste_noise = noise;
+            assert_eq!(world.validate(), Err(WorldError::InvalidTasteNoise));
+        }
     }
 }

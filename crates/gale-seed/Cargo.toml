@@ -1,0 +1,30 @@
+[package]
+name = "gale-seed"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Gale seed: deterministic mock NYC DOE hiring worlds as ingest JSONL."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_seed"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+gale-doe = { path = "../gale-doe" }
+gale-store = { path = "../gale-store" }
+rand_chacha = "0.9"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

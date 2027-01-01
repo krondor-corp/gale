@@ -22,19 +22,38 @@
 //! [`estimate`] recovers the preferences behind revealed choices:
 //! [`ConditionalLogit`] over [`ChoiceSituation`]s, fitted by Newton–Raphson
 //! into an [`Estimate`].
+//!
+//! # Monte Carlo
+//!
+//! [`MonteCarlo`] repeats that over many draws, each with Gumbel taste noise
+//! on every `u_ij` and `v_ji` ([`World::taste_noise`] scales it). The noise
+//! on a pair is a pure function of `(draw seed, i, j, side)`
+//! ([`taste_noise`]), so a baseline and a what-if share it. Draws run in
+//! parallel and are reduced in draw order: any number of threads gives
+//! byte-identical results. A blocking pair in either deferred-acceptance
+//! matching fails the run. [`Run`] reports a [`MetricsSummary`] (mean and
+//! 95% interval) per matching, keyed by [`RunKey`].
 
 pub mod estimate;
+mod key;
 mod metrics;
+mod noise;
 mod pipeline;
 mod policy;
+mod runner;
+mod summary;
 mod world;
 
 pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
+pub use key::RunKey;
 pub use metrics::{Comparison, Metrics, SimError};
-pub use pipeline::{build_instance, is_eligible, Utilities};
+pub use noise::{draw_seed, taste_noise, Side};
+pub use pipeline::{build_instance, is_eligible, PairUtility, Utilities};
 pub use policy::{
     CertRule, CertRuling, ExcessedPriority, Override, Policy, PolicyDelta, PolicyError,
 };
+pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
+pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
 };

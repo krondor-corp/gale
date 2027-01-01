@@ -4,6 +4,7 @@
 use gale_engine::{
     deferred_acceptance, diff, is_stable, EmployerId, EngineError, Instance, Matching, Proposer,
 };
+use serde::Serialize;
 use thiserror::Error;
 
 use crate::pipeline::{build_instance, Utilities};
@@ -14,7 +15,7 @@ use crate::world::{World, WorldError};
 ///
 /// Each is for a single run; a Monte Carlo runner averages them, which is
 /// why the blocking-pair count is a mean (`f64`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Metrics {
     /// Share of teachers placed, in percent.
     pub placed_pct: f64,
@@ -50,6 +51,39 @@ pub enum SimError {
 
     #[error("engine error: {0}")]
     Engine(#[from] EngineError),
+
+    /// Deferred acceptance always returns a stable matching, so a blocking
+    /// pair means a bug, never a result to report.
+    #[error("{proposer:?}-proposing deferred acceptance left {blocking_pairs} blocking pairs")]
+    UnstableDeferredAcceptance {
+        proposer: Proposer,
+        blocking_pairs: usize,
+    },
+
+    #[error("draw {draw}: {source}")]
+    Draw {
+        draw: u32,
+        #[source]
+        source: Box<SimError>,
+    },
+
+    #[error("a run needs at least one draw")]
+    NoDraws,
+
+    #[error("could not start {jobs} worker threads: {reason}")]
+    ThreadPool { jobs: usize, reason: String },
+}
+
+/// Solves an instance with one side proposing; the runner's tests swap in a
+/// faulty one to prove an unstable result fails the run.
+pub(crate) type Solver = fn(&Instance, Proposer) -> Result<Matching, EngineError>;
+
+/// Both deferred-acceptance matchings of one instance, checked stable, with
+/// their metrics.
+pub(crate) struct Solved {
+    pub comparison: Comparison,
+    pub applicant_opt: Matching,
+    pub school_opt: Matching,
 }
 
 impl Metrics {
@@ -79,7 +113,8 @@ impl Metrics {
             .iter()
             .enumerate()
             .filter_map(|(i, school)| school.map(|j| (i, j.index())))
-            .map(|(i, j)| utilities.u[i][j] + utilities.v[j][i])
+            .filter_map(|(i, j)| utilities.get(i, j))
+            .map(|pair| pair.u + pair.v)
             .sum();
         let blocking_pairs = is_stable(instance, matching).err().map_or(0, |b| b.len());
         let changes = diff(applicant_opt, matching)?;
@@ -96,20 +131,50 @@ impl Metrics {
 }
 
 impl Comparison {
-    /// Builds `world`'s instance under `policy`, runs deferred acceptance
-    /// with each side proposing, and measures both.
+    /// Builds `world`'s instance under `policy` (no taste noise), runs
+    /// deferred acceptance with each side proposing, and measures both.
     pub fn run(world: &World, policy: &Policy) -> Result<Self, SimError> {
         let utilities = Utilities::of(world, policy)?;
-        let instance = build_instance(world, policy)?;
-        let applicant_opt = deferred_acceptance(&instance, Proposer::Applicants)?;
-        let school_opt = deferred_acceptance(&instance, Proposer::Employers)?;
-        let measure = |m| Metrics::measure(world, &utilities, &instance, m, &applicant_opt);
+        Ok(Self::solve(world, policy, &utilities, deferred_acceptance)?.comparison)
+    }
 
-        Ok(Self {
-            applicant_opt: measure(&applicant_opt)?,
-            school_opt: measure(&school_opt)?,
-            welfare_max: None,
+    /// Builds the instance from `utilities`, solves it both ways with
+    /// `solver`, fails if either matching has a blocking pair, and measures.
+    pub(crate) fn solve(
+        world: &World,
+        policy: &Policy,
+        utilities: &Utilities,
+        solver: Solver,
+    ) -> Result<Solved, SimError> {
+        let instance = build_instance(world, policy, utilities);
+        let applicant_opt = stable(&instance, solver, Proposer::Applicants)?;
+        let school_opt = stable(&instance, solver, Proposer::Employers)?;
+        let measure = |m| Metrics::measure(world, utilities, &instance, m, &applicant_opt);
+
+        Ok(Solved {
+            comparison: Self {
+                applicant_opt: measure(&applicant_opt)?,
+                school_opt: measure(&school_opt)?,
+                welfare_max: None,
+            },
+            applicant_opt,
+            school_opt,
         })
+    }
+}
+
+/// Solves `instance` with `proposer` proposing, rebuilds the matching from
+/// its assignments (checking them against the instance), and fails on any
+/// blocking pair.
+fn stable(instance: &Instance, solver: Solver, proposer: Proposer) -> Result<Matching, SimError> {
+    let solved = solver(instance, proposer)?;
+    let matching = Matching::from_assignments(instance, solved.applicant_assignments().to_vec())?;
+    match is_stable(instance, &matching) {
+        Ok(()) => Ok(matching),
+        Err(blocking) => Err(SimError::UnstableDeferredAcceptance {
+            proposer,
+            blocking_pairs: blocking.len(),
+        }),
     }
 }
 
@@ -136,7 +201,8 @@ mod tests {
     /// Alice and Bob prefer opposite schools, and each school prefers the
     /// teacher who does not want it most.
     fn world() -> World {
-        let pair = |teacher_value, school_value| PairFeatures {
+        let pair = |school: EmployerId, teacher_value, school_value| PairFeatures {
+            school: school.index(),
             eligibility: Eligibility::Eligible,
             teacher_value,
             school_value,
@@ -157,10 +223,11 @@ mod tests {
                 teachers: vec![teacher, teacher],
                 schools: vec![school(true), school(false)],
                 pairs: vec![
-                    vec![pair(2.0, 1.0), pair(1.0, 2.0)],
-                    vec![pair(1.0, 2.0), pair(2.0, 1.0)],
+                    vec![pair(PS_11, 2.0, 1.0), pair(PS_42, 1.0, 2.0)],
+                    vec![pair(PS_11, 1.0, 2.0), pair(PS_42, 2.0, 1.0)],
                 ],
             },
+            taste_noise: 0.0,
         }
     }
 
@@ -192,7 +259,7 @@ mod tests {
         let world = world();
         let policy = Policy::default();
         let utilities = Utilities::of(&world, &policy).unwrap();
-        let instance = build_instance(&world, &policy).unwrap();
+        let instance = build_instance(&world, &policy, &utilities);
         let applicant_opt = deferred_acceptance(&instance, Proposer::Applicants).unwrap();
         let unstable = Matching::from_assignments(&instance, vec![Some(PS_42), None]).unwrap();
 

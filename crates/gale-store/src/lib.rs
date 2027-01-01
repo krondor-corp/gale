@@ -22,7 +22,8 @@ pub use ids::{
     SimPolicyId, SimResultId, SimRunId,
 };
 pub use ingest::{
-    ingest_reader, ingest_reader_with_validator, IngestOptions, IngestReport, IngestValidator,
+    ingest_reader, ingest_reader_with_validator, IngestOptions, IngestRecord, IngestReport,
+    IngestValidator,
 };
 pub use models::{
     Attr, Direction, Edge, GraphChanges, GraphSnapshot, Neighbor, NewSimResult, NewSimRun, Node,
