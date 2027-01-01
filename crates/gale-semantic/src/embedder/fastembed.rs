@@ -82,10 +82,13 @@ impl FastEmbedder {
     /// model cache directory.
     pub fn new(model: FastEmbedModel, cache_dir: Option<PathBuf>) -> Result<Self, SemanticError> {
         let fe_model = model.to_embedding_model();
-        let info =
-            TextEmbedding::get_model_info(&fe_model).map_err(|e| SemanticError::Embedder {
-                message: format!("could not inspect fastembed model {model}: {e}"),
-            })?;
+        let (model_name, dimensions) = {
+            let info =
+                TextEmbedding::get_model_info(&fe_model).map_err(|e| SemanticError::Embedder {
+                    message: format!("could not inspect fastembed model {model}: {e}"),
+                })?;
+            (format!("fastembed:{}", info.model_code), info.dim)
+        };
         let mut opts = TextInitOptions::new(fe_model).with_show_download_progress(false);
         if let Some(dir) = cache_dir {
             opts = opts.with_cache_dir(dir);
@@ -95,8 +98,8 @@ impl FastEmbedder {
         })?;
 
         Ok(Self {
-            model_name: format!("fastembed:{}", info.model_code),
-            dimensions: info.dim,
+            model_name,
+            dimensions,
             inner: Mutex::new(embedding),
         })
     }
@@ -115,7 +118,7 @@ impl Embedder for FastEmbedder {
         if texts.is_empty() {
             return Ok(Vec::new());
         }
-        let mut guard = self.inner.lock().map_err(|_| SemanticError::Embedder {
+        let guard = self.inner.lock().map_err(|_| SemanticError::Embedder {
             message: "fastembed model lock poisoned".to_string(),
         })?;
         let mut vectors = guard
