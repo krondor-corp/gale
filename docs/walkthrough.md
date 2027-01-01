@@ -235,33 +235,35 @@ looking (`seeking: false`, which leaves her out of later markets). A teacher
 who declines stops looking too. No hire is made for a pair the engine did
 not produce. The same world, seed and dates give byte-identical files.
 
-Start `gale watch` on an empty store, then replay the days into it from
-another terminal. Pass each day as `--at`, so revisions, runs and the
-eligibility rules see the simulated date:
+Load the first day (the world), start `gale watch`, then replay the other
+days from another terminal. Pass each day as `--at`, so revisions, runs and
+the eligibility rules see the simulated date:
 
 ```bash
 gale db init
+gale ingest feed/2026-03-01.jsonl --schema doe --at 2026-03-01T09:00:00Z
 gale watch --interval 1          # terminal 1
 ```
 
 ```bash
-for f in feed/????-??-??.jsonl; do  # terminal 2
+source=$(jq -r .source feed/feed.json)   # terminal 2
+for f in feed/????-??-??.jsonl; do
   d=$(basename "$f" .jsonl)
   gale ingest "$f" --schema doe --at "${d}T09:00:00Z"
-  gale history ingest "feed/$d.history.jsonl" --at "${d}T09:00:00Z" \
-    --source "$(jq -r .source feed/feed.json)"
+  gale history ingest "feed/$d.history.jsonl" --source "$source" --at "${d}T09:00:00Z"
 done
 ```
 
-`gale watch` re-runs and diffs on each new revision. An empty file makes no
-revision, so the store ends at one revision per non-empty file
-(`graph_days + history_days` in `feed.json`). Afterwards, any two days can be
-compared:
+Re-ingesting the first day is a no-op. `gale watch` re-runs and diffs
+whenever it sees the revision move. An empty file makes no revision, so the
+store ends at one revision per non-empty file (`graph_days + history_days`
+in `feed.json`). Afterwards, any two days can be compared by pinning a run
+to each (use the run ids `gale match` prints; `gale watch` stored runs too):
 
 ```bash
-gale match --as-of 2026-06-22T09:00:00Z
-gale match --as-of 2026-06-26T09:00:00Z
-gale diff 1 2
+gale match --as-of 2026-06-22T09:00:00Z     # run A
+gale match --as-of 2026-06-26T09:00:00Z     # run B
+gale diff A B
 ```
 
 Across hiring days most moves are teachers hired or gone (off the market,

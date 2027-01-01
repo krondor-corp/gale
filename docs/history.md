@@ -65,6 +65,23 @@ The list is closed: the `hist_event.kind` column has a `CHECK` on it, and `gale_
 
 - **Provenance.** `source` is `mock:gale-seed@<sha>` for the mock feed or `doe:<file>` for DOE files. `gale history ingest` defaults it to `doe:<file name>`; pass `--source` to override it.
 
+## The mock feed
+
+`gale seed feed` (see [`walkthrough.md`](walkthrough.md#8-a-hiring-year-seed--feed--watch)) writes **one history file per day**, `<date>.history.jsonl`, next to that day's graph file `<date>.jsonl`. Per-day files keep the two clocks honest: replayed in order, each day's events are learned in that day's revision, after the graph rows that declare the teachers they name. Every event is stamped `<date>T09:00:00Z`, ids are `ev-<seed>-<n>` (numbered across the whole feed), and `source` is `mock:gale-seed@<sha>` of the binary that wrote it (also in `feed.json`).
+
+| Kind | When | Fields |
+|------|------|--------|
+| `vacancy_open` | A posting goes up | `payload`: `seats`, `license_area`, `posting_end` |
+| `vacancy_close` | Its last seat fills (`outcome` `filled`), or its window ended the day before with seats left (`withdrawn`, `payload.seats_left`) | |
+| `application` | On a hiring day, for each vacancy on a looking teacher's ranked list (only eligible vacancies are listed) she has not applied to before | |
+| `offer` | Each pair the matcher made on the previous day's graph | |
+| `offer_response` | The same day, for every offer: `accepted` for the one she picks, `declined` (`payload.for` = `offer`, `stay` or `outside`) for the rest | |
+| `hire` | The accepted offer; the same pair becomes the graph's hire rows | |
+| `transfer` | A hire of a teacher employed at another school (`payload.from`) | |
+| `exit` | Excessing (`outcome` `excessed`, `payload.by` `school`), resignations and employed teachers who take the outside option (`left`, `teacher`) | |
+
+A teacher picks, among the offers she holds, staying at her school (if she has one) and the outside option, the one with the highest planted teacher utility from `truth.json` plus Gumbel noise of `truth.scale`, so a refit on offer responses can recover the coefficients. The matcher runs once per hiring day, so a teacher holds at most one offer at a time; she stops looking after she answers it. No `hire` is ever written without an `accepted` `offer_response` for the same teacher, school and vacancy.
+
 ## Table
 
 Migration 0003 adds `hist_event`:
