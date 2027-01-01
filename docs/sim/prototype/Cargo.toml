@@ -1,0 +1,12 @@
+[package]
+name = "gale-sim"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+
+[[bin]]
+name = "gale-sim"
+path = "main.rs"
