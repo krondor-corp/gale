@@ -1,5 +1,6 @@
 //! Top-level CLI operations.
 
+pub mod compare;
 pub mod db;
 pub mod diff;
 pub mod explain;
@@ -12,6 +13,7 @@ pub mod trait_cmd;
 pub mod version;
 pub mod watch;
 
+pub use compare::Compare;
 pub use db::Db;
 pub use diff::Diff;
 pub use explain::Explain;

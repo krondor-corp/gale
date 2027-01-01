@@ -80,10 +80,15 @@ site: ## Build the GitHub Pages site (wasm package + static files) into site/dis
 	mkdir -p $(SITE_DIST)/img
 	wasm-pack build crates/gale-wasm --target web --release --no-pack --out-dir $(CURDIR)/$(SITE_DIST)/pkg
 	rm -f $(SITE_DIST)/pkg/.gitignore
-	cp site/src/* $(SITE_DIST)/
+	cp -r site/src/* $(SITE_DIST)/
 	cp docs/sim/*.svg $(SITE_DIST)/img/
 	touch $(SITE_DIST)/.nojekyll
 	@echo "Built $(SITE_DIST). Serve it with 'make site-serve'."
+
+.PHONY: site-data
+site-data: ## Re-export the playground's prepared matchings into site/src/playground (needs jq)
+	cargo build --bin gale
+	site/scripts/playground.sh target/debug/gale site/src/playground
 
 .PHONY: site-serve
 site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
@@ -92,7 +97,7 @@ site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
 
 .PHONY: pages
 pages: site ## Publish the built site into docs/ (served by GitHub Pages from main:/docs); commit the result
-	rm -rf docs/pkg docs/img docs/*.html docs/*.js docs/*.css
+	rm -rf docs/pkg docs/img docs/playground docs/*.html docs/*.js docs/*.css
 	cp -r $(SITE_DIST)/* docs/
 	touch docs/.nojekyll
 

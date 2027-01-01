@@ -1,4 +1,4 @@
-# Walkthrough: seed → ingest → match → change a trait → watch/diff
+# Walkthrough: seed → ingest → match → change a trait → watch/diff → compare
 
 This walks one mock NYC hiring market from nothing to a matching, changes a
 teacher's status, and watches the matching change. Every command accepts
@@ -168,3 +168,33 @@ move when it is on the applicant, on the vacancy it left or got (or their
 schools), on a rival who took its old seat or held its new one, or, failing
 those, on the nearest applicant along a chain of rivals. A change of policy
 or proposer between the runs is reported as well.
+
+## 7. Compare with a random draw
+
+```bash
+gale compare --as-of 3
+```
+
+```text
+comparison  revision: 3 @ 2026-06-01T09:00:00.000000000Z  policy: doe-default  seed: 0
+  50 applicants, 41 seats in 33 vacancies
+                                       matched    random
+  applicants placed                         19        20
+  placed at their first choice              14        11
+  mean rank, applicants' lists            1.42      1.80
+  mean rank, vacancies' lists             1.63      3.15
+  blocking pairs                             0        34
+  applicants with a better offer             0        20
+```
+
+`matched` is deferred acceptance on both sides' preferences. `random` gives
+each applicant, in lottery order, a random open seat among the vacancies
+they are qualified for. Both obey the same hard eligibility rules, and both
+are measured against the same lists, which are not truncated here.
+
+A blocking pair is an applicant and a vacancy who would both rather have
+each other than what they got. The random draw fills about as many seats
+(here one more: a stable matching is not the largest one), but it leaves 34
+such pairs, and 20 applicants have somewhere better to go that would take
+them. `--seed` changes the draw. `--plain` prints everything: both sides'
+lists, both outcomes and every blocking pair.

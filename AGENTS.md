@@ -15,6 +15,7 @@ make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
 make refresh-data             # Re-fetch and rebuild vendored CSVs in data/
 make site                     # Build the GitHub Pages site (wasm + static files) into site/dist
+make site-data                # Re-export the playground's prepared matchings (site/src/playground)
 make site-serve               # Serve site/dist at http://localhost:8000
 make site-check               # Check the wasm build against the native fixed-seed fixture
 make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
@@ -30,7 +31,7 @@ cargo run --bin gale -- --help # Run the CLI
 crates/
 ├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
-├── gale-match/    # Preferences from the graph, engine runs pinned to a revision, stored runs, explain, diff
+├── gale-match/    # Preferences from the graph, engine runs pinned to a revision, stored runs, explain, diff, compare
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 ├── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits, eligibility)
 ├── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`) and planted scenarios (`gale seed scenario`)
@@ -39,7 +40,7 @@ crates/
 data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md), seed distributions
 scripts/           # Utility scripts, run with uv (`uv run scripts/…`): `refresh-data.py` + `nysed_staff.py` (refresh needs `mdb-export` from mdbtools)
 docs/              # Contributor/agent documentation, and the built GitHub Pages site (`make pages`)
-site/              # GitHub Pages site: static files in src/, built into dist/ by `make site`
+site/              # GitHub Pages site: static files in src/ (playground data in src/playground/), built into dist/ by `make site`
 ```
 
 How a match is made, in three steps:
@@ -48,9 +49,13 @@ How a match is made, in three steps:
 2. **The domain (`gale-doe`).** Vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`. `gale_doe::Market::from_snapshot` reads typed applicants, schools and vacancies back out of a graph snapshot (leniently: missing hard-rule traits take conservative values, unreadable nodes are left out and reported as `MarketIssue`s; applicants with `seeking: false` are left out), and `ApplicantPreference`/`SchoolPreference::is_met_by` say when a typed preference is met.
 3. **Preferences and the run (`gale-match`, `gale-engine`).** A run is pinned to a store revision and the valid time it reads at (`Pin`, from `--as-of`; that valid time is also the hiring date the eligibility rules are checked on). Each applicant and each vacancy filters the other side by `gale_doe::eligible`, scores the rest as a weighted sum of typed traits under a TOML `MatchPolicy` (DOE default `crates/gale-match/policy/doe.toml`; excessed teachers first), ranks schools' exact ties by seniority in the vacancy's license area (`tiebreak = "seniority"`) and then a seeded lottery, and truncates to `--list-len`. `run_match` runs `gale-engine` (pure many-to-one deferred acceptance, either side proposing) with a trace, checks stability and stores the run (header, participants, both sides' lists with score parts, trace) in `match_*` tables of the same SQLite file, with their own `match_schema_migrations`. A run's summary lists each vacancy left open and why (`no_eligible`, `unclaimed`); `explain` replays the trace (who rejected whom, for whom) and recomputes eligibility reasons at the pin; `diff_runs` compares the two pinned graphs and links each move to plausible trait changes (own, vacancies, schools, rivals, chains of rivals).
 
+The comparison (`gale_match::compare`): the same pinned market filled by deferred acceptance and by a random draw among the qualified (`compare/baseline.rs`: applicants in lottery order, each taking a random open seat among the vacancies they are eligible for), each measured against the untruncated preference lists (`Quality`: placed, first choice, mean ranks, blocking pairs, applicants with a better offer). Nothing is stored.
+
 Mock data (`gale-seed`): schools sampled from the skeleton (with coordinates, enrolment and Economic Need Index), vacancies weighted toward SWD, bilingual and STEM, applicants drawn from `data/seed/dist.toml`, and template statements. One ChaCha8 stream per purpose seeded from `(seed, name)`, sequential ids, sorted output and dates from `--asof` make the output byte-identical per seed; a committed hash test guards it. It also writes `truth.json`, the planted utility coefficients, whose feature names are defined in `gale_seed::features`; the DOE default policy's weights are those coefficients. `gale_seed::scenarios` holds the planted scenarios, one file each in `crates/gale-seed/src/scenarios/`: 5–22 hand-written ingest rows, an `expect.json` (as-of, who is matched where, who is not, ineligible pairs with a `gale_doe::Reason` kind, open vacancies with their `OpenReason`, stability) and a `truth.json` of the planted ranked lists (`teacher_prefs`, `school_prefs`); `gale-match`'s `tests/scenarios.rs` is the golden test that matches each from either side and checks all three.
 
 The site (`gale-wasm`): ports the `docs/sim/prototype` generator (synthetic applicants, real schools embedded from `data/nyc/schools.csv`, rough rules of its own), runs the real `gale-engine` on it, and exports `simulate(params)` through `wasm-bindgen`. It depends only on `gale-engine`, because `gale-store`'s bundled SQLite does not build for `wasm32`. Its fixed-seed numbers live in `crates/gale-wasm/tests/fixed_seed.json`, checked natively by `make test` and in wasm by `make site-check`.
+
+The playground (`site/src/playground.html`, `playground.js`): reads JSON prepared by `site/scripts/playground.sh` (seed → ingest → `gale --plain compare`, per world) and committed under `site/src/playground/`. It computes nothing itself. Run `make site-data` after changing the engine, the policy or the seed data.
 
 Removed on 2027-01-01 to keep the codebase small, and recoverable from git history (the commit before "Simplify gale"): the semantic layer (`gale-semantic`: embeddings, `gale embed`, `gale similar`, the Jaccard and cosine score terms), the simulation layer (`gale-sim`: Monte Carlo, welfare-max, sweeps, the conditional logit estimator, the survival baseline, `gale sim`), hiring-history events (`gale history`, `hist_event`) and the hiring-calendar feed (`gale seed feed`).
 
@@ -69,13 +74,14 @@ Removed on 2027-01-01 to keep the codebase small, and recoverable from git histo
 - `gale explain <run> <applicant|vacancy>` — a participant's ranked list with scores, eligibility reasons, proposals and who rejected them for whom
 - `gale diff <run-a> <run-b>` — who moved between two runs and which trait changes plausibly caused it
 - `gale watch [--interval secs] [--max-changes n]` — re-run and diff whenever the store revision moves (streams through `ui::Emitter`)
+- `gale compare [--as-of <ts|rev>] [--policy f] [--seed n]` — fill the market by deferred acceptance and by a random draw among the qualified, and measure both (first choices, mean ranks, blocking pairs); `--plain` is the playground's export
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation
 
 - `docs/doe.md` — NYC DOE teacher-hiring model, eligibility rules table, `--schema doe` vocabulary, sources and assumptions
 - `docs/ingest.md` — JSONL ingest record format and revision/idempotency semantics
-- `docs/walkthrough.md` — seed → ingest → match → change a trait → watch/diff
+- `docs/walkthrough.md` — seed → ingest → match → change a trait → watch/diff → compare
 - `docs/patterns/` — Cross-cutting conventions, CLI boundaries, success criteria
   - `docs/patterns/cli.md` — the Op pattern: read before adding a command
   - `docs/patterns/conventions.md` — errors, crate boundaries, tests, models

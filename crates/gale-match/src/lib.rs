@@ -9,10 +9,13 @@
 //!   traits, ranked and truncated, for applicants and for vacancies.
 //! - [`run_match`]: runs `gale-engine` and stores the run ([`RunRecord`],
 //!   participants, lists, trace) in the store's SQLite file.
+//! - [`compare`]: the same market filled by deferred acceptance and by a
+//!   random draw among the qualified, each measured against the preferences.
 //! - [`explain`] and [`diff_runs`]: why a participant got what it got, and
 //!   who moved between two runs and which trait changes plausibly caused it.
 
 mod build;
+mod compare;
 mod diff;
 mod error;
 mod explain;
@@ -24,6 +27,10 @@ mod run;
 mod summary;
 
 pub use build::{BuildOptions, Preferences, Ranked, Score, DEFAULT_LIST_LEN};
+pub use compare::{
+    compare, Choice, CompareRequest, ComparedApplicant, ComparedVacancy, Comparison, Outcome,
+    Placement, Quality,
+};
 pub use diff::{diff_runs, Cause, CauseLink, Move, MoveKind, RunDiff, TraitChange};
 pub use error::MatchError;
 pub use explain::{explain, Explanation, Ineligible, Proposal, ProposalOutcome};

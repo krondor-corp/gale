@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `seed world` (deterministic mock data), `seed scenario` (planted scenarios with known right answers), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `seed world` (deterministic mock data), `seed scenario` (planted scenarios with known right answers), and matching: `match`, `runs`, `explain`, `diff`, `watch` and `compare`.
 
 ## How it works
 
@@ -37,6 +37,7 @@ gale runs list | gale runs show 1               # stored runs
 gale explain 1 app:00042                        # why an applicant (or vacancy) got what it got
 gale diff 1 2                                   # who moved, and which trait changes plausibly caused it
 gale watch [--interval 2]                       # re-run and diff whenever the graph changes
+gale compare [--seed 0]                         # the same pool filled by matching and by a random draw, measured
 ```
 
 See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match → change a trait → watch/diff. Match weights come from a TOML policy: `--policy <file>`, else `$GALE_HOME/gale.toml`, else the DOE default in [`crates/gale-match/policy/doe.toml`](crates/gale-match/policy/doe.toml).
@@ -44,6 +45,8 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
 
 `gale seed scenario <name> --out DIR` writes a planted scenario: `ingest.jsonl` (a handful of rows), `expect.json` (the right answer `gale match` must give under the DOE default) and `truth.json` (the ranked lists both sides were planted with). Load it with `gale ingest DIR/ingest.jsonl --schema doe --at <as_of>` and `gale match --as-of <as_of>`, `as_of` from `expect.json`. `--list` lists the scenarios; see [`docs/doe.md`](docs/doe.md#planted-scenarios-gale-seed-scenario).
+
+`gale compare` fills the pinned market two ways and measures both against the preferences: deferred acceptance (applicants proposing), and a random draw in which each applicant, in lottery order, takes a random open seat among the vacancies they are qualified for. It reports applicants placed, how many got their first choice, the mean rank each side reached on its list, and blocking pairs (an applicant and a vacancy who would both rather have each other). Lists are not truncated and nothing is stored. `gale --plain compare` prints the whole comparison (both sides' lists with score parts, both outcomes, every blocking pair); the site's playground reads those files.
 
 `GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
@@ -73,12 +76,13 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → match �
 | `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` (needs `mdb-export` from mdbtools for the NYSED Access databases) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
+| `make site-data` | Re-export the playground's prepared matchings into `site/src/playground` (needs `jq`) |
 | `make site` / `make site-serve` / `make site-check` | Build the site into `site/dist` / serve it / check the wasm build against the native fixture |
 | `make clean` | `cargo clean` and remove `site/dist` |
 
 ## Site
 
-The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, with hand-drawn SVG charts, and an interactive simulator that runs `gale-engine` as WebAssembly (`crates/gale-wasm`). It needs `wasm-pack` and the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`. Its **playground** reads matchings prepared by the real CLI: `site/scripts/playground.sh` seeds each world (four planted scenarios and two mock NYC worlds), ingests it, and saves `gale --plain compare` as JSON under `site/src/playground/`, which is committed. The page shows the matched and random outcomes side by side, and each teacher's and vacancy's ranked list. The older simulator page runs `gale-engine` as WebAssembly (`crates/gale-wasm`) on a separate synthetic generator. It needs `wasm-pack` and the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
 
 ```bash
 make site          # build the wasm package and the site into site/dist

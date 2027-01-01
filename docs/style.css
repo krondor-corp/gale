@@ -145,3 +145,17 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .sim-layout > div { min-width: 0; }
 #assignments td, #diff-table td, .table-wrap td { white-space: nowrap; }
 .figures { max-width: 48rem; }
+
+/* Playground */
+.scoreboard { max-width: 52rem; }
+.scoreboard td.num { font-weight: 600; }
+.mark { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0 0.35rem; border: 1px solid var(--rule); border-radius: 2px; margin-right: 0.25rem; white-space: nowrap; }
+.mark.da { border-color: var(--s1); color: var(--s1); }
+.mark.rnd { border-color: var(--muted); color: var(--muted); }
+.mark.better { border-color: var(--s2); color: var(--s2); }
+tr.selected td { background: var(--faint); }
+.detail { position: sticky; top: 3.6rem; max-height: calc(100vh - 4.6rem); overflow-y: auto; }
+.detail td { white-space: normal; }
+#applicants td, #vacancies td { white-space: normal; }
+#applicants td.num, #vacancies td.num { white-space: nowrap; }
+#applicants td:first-child { white-space: nowrap; }

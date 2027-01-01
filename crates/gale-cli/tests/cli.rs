@@ -39,7 +39,7 @@ fn alice_asks_for_help_and_sees_every_command() {
     let help = stdout(&out);
     for needle in [
         "version", "db", "ingest", "trait", "graph", "seed", "match", "runs", "explain", "diff",
-        "watch", "--plain",
+        "watch", "compare", "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -494,6 +494,74 @@ fn alice_writes_the_nobody_licensed_scenario_and_the_match_leaves_its_seat_open(
     // An unknown scenario is an error.
     let nope = gale(home.path(), &["seed", "scenario", "nope", "--out", out]);
     assert!(!nope.status.success());
+}
+
+#[test]
+fn dana_compares_matching_with_a_random_draw_on_two_seats_and_three_teachers() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+
+    // --- P.S. 11 has two seats; Alice (10 years), Bob (5) and Carol (0) apply ---
+    let dir = h.join("capacity-two");
+    let out = dir.to_str().unwrap();
+    assert!(gale(h, &["seed", "scenario", "capacity-two", "--out", out])
+        .status
+        .success());
+    assert!(gale(h, &["db", "init"]).status.success());
+    let rows = dir.join("ingest.jsonl");
+    let at = "2026-06-15T09:00:00Z";
+    let ingest = gale(
+        h,
+        &[
+            "ingest",
+            rows.to_str().unwrap(),
+            "--schema",
+            "doe",
+            "--at",
+            at,
+        ],
+    );
+    assert!(ingest.status.success());
+
+    // --- Matching seats Alice and Bob, and nobody would rather move ---
+    let c = plain(h, &["compare"]);
+    let matched = &c["deferred_acceptance"];
+    assert_eq!(matched["quality"]["matched"], 2);
+    assert_eq!(matched["quality"]["blocking_pairs"], 0);
+    assert_eq!(matched["placements"][2]["applicant"], "app:carol");
+    assert!(matched["placements"][2]["vacancy"].is_null());
+
+    // --- A random draw also fills both seats, whoever it picks ---
+    for seed in ["0", "1", "2", "3"] {
+        let c = plain(h, &["compare", "--seed", seed]);
+        let random = &c["random"];
+        assert_eq!(random["quality"]["matched"], 2);
+        // It leaves a blocking pair exactly when it seats Carol: P.S. 11
+        // would rather have whoever she displaced.
+        let carol_seated = !random["placements"][2]["vacancy"].is_null();
+        let blocking = random["quality"]["blocking_pairs"].as_u64().unwrap();
+        assert_eq!(blocking > 0, carol_seated, "seed {seed}");
+    }
+
+    // --- The styled table names both outcomes ---
+    let text = stdout(&gale(h, &["compare"]));
+    for needle in [
+        "matched",
+        "random",
+        "blocking pairs",
+        "3 applicants, 2 seats",
+    ] {
+        assert!(text.contains(needle), "missing {needle}:\n{text}");
+    }
+
+    // Comparing does not store a run.
+    assert_eq!(
+        plain(h, &["runs", "list"])["runs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
 }
 
 #[test]

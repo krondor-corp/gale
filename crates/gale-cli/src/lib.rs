@@ -16,6 +16,8 @@ pub mod version;
 use crate::cli::ops;
 
 crate::command_enum! {
+    /// Fill the market two ways, deferred acceptance and a random draw among the qualified, and measure both.
+    (Compare, ops::Compare),
     /// Manage and inspect the SQLite knowledge graph database.
     #[command(subcommand)] (Db, ops::Db),
     /// Compare two runs: who moved, and which trait changes plausibly caused it.
