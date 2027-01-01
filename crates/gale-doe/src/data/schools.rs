@@ -37,6 +37,19 @@ impl Borough {
         Self::Queens,
         Self::StatenIsland,
     ];
+
+    /* Getters */
+
+    /// The borough's name (`Brooklyn`).
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Manhattan => "Manhattan",
+            Self::Bronx => "Bronx",
+            Self::Brooklyn => "Brooklyn",
+            Self::Queens => "Queens",
+            Self::StatenIsland => "Staten Island",
+        }
+    }
 }
 
 impl fmt::Display for Borough {
