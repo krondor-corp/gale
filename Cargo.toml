@@ -66,6 +66,11 @@ todo = "deny"
 opt-level = 0
 debug = true
 
+# gale-sim's estimators fit Monte Carlo replications in its tests (hundreds
+# of 10,000-event fits); unoptimised, they take a minute instead of seconds.
+[profile.dev.package.gale-sim]
+opt-level = 3
+
 [profile.release]
 opt-level = 3
 lto = true

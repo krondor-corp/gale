@@ -16,12 +16,20 @@
 //!
 //! [`Comparison::run`] runs deferred acceptance both ways on that instance
 //! and reports [`Metrics`] for each matching.
+//!
+//! # Estimation
+//!
+//! [`estimate`] recovers the preferences behind revealed choices:
+//! [`ConditionalLogit`] over [`ChoiceSituation`]s, fitted by Newton–Raphson
+//! into an [`Estimate`].
 
+pub mod estimate;
 mod metrics;
 mod pipeline;
 mod policy;
 mod world;
 
+pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
 pub use metrics::{Comparison, Metrics, SimError};
 pub use pipeline::{build_instance, is_eligible, Utilities};
 pub use policy::{
