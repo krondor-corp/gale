@@ -40,9 +40,11 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 | `gale-cli` | The `gale` binary |
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
+| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; conditional logit preference estimator |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
+| `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
 
 ## Development
 
@@ -56,8 +58,24 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
 | `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` |
+| `make ref-fixtures` | Regenerate the statsmodels conditional-logit test fixture (dev-only; needs [uv](https://docs.astral.sh/uv/)) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
-| `make clean` | `cargo clean` |
+| `make site` / `make site-serve` / `make site-check` | Build the site into `site/dist` / serve it / check the wasm build against the native fixture |
+| `make clean` | `cargo clean` and remove `site/dist` |
+
+## Site
+
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, with hand-drawn SVG charts, and an interactive simulator that runs `gale-engine` as WebAssembly (`crates/gale-wasm`). It needs `wasm-pack` and the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+
+```bash
+make site          # build the wasm package and the site into site/dist
+make site-serve    # serve site/dist at http://localhost:8000 (SITE_PORT=… to change)
+make site-check    # run the wasm build in Node: compare with the native fixed-seed fixture, time 1,000 applicants
+```
+
+`site/pages.yml.example` is the GitHub Actions workflow that builds the site with `make site` and deploys it with `actions/deploy-pages` on pushes to `main`; it goes in `.github/workflows/pages.yml`.
 
 Contributor and agent docs are in [`AGENTS.md`](AGENTS.md) and [`docs/patterns/`](docs/patterns/index.md).
+
+The live site is served by GitHub Pages from `docs/` on `main`: https://krondor-corp.github.io/gale/. After changing the site or the engine, run `make pages` and commit `docs/` in the same PR.

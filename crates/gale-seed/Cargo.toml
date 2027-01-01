@@ -19,7 +19,7 @@ workspace = true
 chrono = { workspace = true }
 gale-doe = { path = "../gale-doe" }
 gale-store = { path = "../gale-store" }
-rand_chacha = { workspace = true }
+rand_chacha = "0.9"
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

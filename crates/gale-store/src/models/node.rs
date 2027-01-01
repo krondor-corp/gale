@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::Database;
 use crate::error::StoreError;
 use crate::ids::{ExternalId, NodeId, NodeKind, Revision};
+use crate::models::known_at::KnownAt;
 use crate::time::{format_timestamp, parse_timestamp};
 
 /// A vertex in the trait knowledge graph (applicant, employer, vacancy, credential, …).
@@ -75,6 +76,31 @@ impl Node {
         db: &Database,
     ) -> Result<Vec<Self>, StoreError> {
         Self::list_by_kind_as_of(None, as_of, db)
+    }
+
+    /// All nodes known at `revision` to exist at `valid_ts`, ordered by `id`.
+    ///
+    /// Nodes are never closed, so this is `created_at <= valid_ts` and
+    /// `created_revision <= revision`. Labels are updated in place without a
+    /// revision trail, so a node read this way carries its current label.
+    pub fn list_known_at(
+        valid_ts: DateTime<Utc>,
+        revision: Revision,
+        db: &Database,
+    ) -> Result<Vec<Self>, StoreError> {
+        let known = KnownAt::new(valid_ts, revision);
+        let mut stmt = db.conn().prepare(
+            "SELECT id, kind, external_id, label, created_at, created_revision
+             FROM nodes
+             WHERE created_at <= :valid_ts AND created_revision <= :revision
+             ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map(&known.params()[..], row_to_node)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
     }
 
     /// List nodes optionally filtered by `kind`, existing as of `as_of`

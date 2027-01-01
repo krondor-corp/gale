@@ -31,4 +31,6 @@ for h in 0 0.5 1 1.5 2 2.5 3 3.5 4; do $B --schools $S --n 500 --trials 100 --ht
 python3 docs/sim/make_charts.py docs/sim            # reads base.jsonl and sweep.jsonl from the current directory
 ```
 
+The site's simulator (`crates/gale-wasm`, `make site`) ports this generator and runs the real `gale-engine` on it in the browser.
+
 `prototype/` is a throwaway one-file stand-in until `gale seed` and `gale match` land (GALE-6, GALE-8); it is not part of the workspace.
