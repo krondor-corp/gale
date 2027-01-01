@@ -1,0 +1,33 @@
+[package]
+name = "gale-match"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Gale match: preferences from the trait graph, deferred acceptance runs pinned to a store revision, explanations and diffs."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_match"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+gale-doe = { path = "../gale-doe" }
+gale-engine = { path = "../gale-engine" }
+gale-semantic = { path = "../gale-semantic" }
+gale-store = { path = "../gale-store" }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+gale-seed = { path = "../gale-seed" }
+tempfile = { workspace = true }

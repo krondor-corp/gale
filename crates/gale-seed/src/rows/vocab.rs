@@ -45,7 +45,7 @@ pub fn district(rows: &mut RowSet, number: u8) -> String {
 
 pub fn borough(rows: &mut RowSet, borough: Borough) -> String {
     let id = format!("boro:{borough}");
-    rows.node(DoeNodeKind::Borough, &id, borough_name(borough));
+    rows.node(DoeNodeKind::Borough, &id, borough.name());
     rows.attr(&id, "code", borough.to_string());
     id
 }
@@ -78,15 +78,5 @@ pub fn doe_language(lang: Lang) -> Language {
     match lang {
         Lang::Es => Language::Spanish,
         Lang::Zh => Language::Mandarin,
-    }
-}
-
-pub fn borough_name(borough: Borough) -> &'static str {
-    match borough {
-        Borough::Manhattan => "Manhattan",
-        Borough::Bronx => "Bronx",
-        Borough::Brooklyn => "Brooklyn",
-        Borough::Queens => "Queens",
-        Borough::StatenIsland => "Staten Island",
     }
 }

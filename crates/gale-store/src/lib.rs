@@ -33,6 +33,6 @@ pub use models::{
     Attr, Direction, Edge, GraphChanges, GraphSnapshot, HistCoverage, HistEvent, HistKind,
     HistKindCoverage, HistWriteOutcome, Neighbor, NewSimResult, NewSimRun, Node, NodeView,
     NodeWriteOutcome, RevisionRecord, SimDraw, SimMatching, SimPolicy, SimResult, SimRun,
-    SimRunKind, TraitWriteOutcome,
+    SimRunKind, SnapshotIndex, TraitWriteOutcome,
 };
 pub use time::{format_timestamp, parse_timestamp};

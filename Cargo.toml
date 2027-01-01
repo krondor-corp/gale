@@ -4,6 +4,7 @@ members = [
     "crates/gale-cli",
     "crates/gale-doe",
     "crates/gale-engine",
+    "crates/gale-match",
     "crates/gale-seed",
     "crates/gale-semantic",
     "crates/gale-sim",

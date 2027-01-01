@@ -18,14 +18,22 @@ use crate::cli::ops;
 crate::command_enum! {
     /// Manage and inspect the SQLite knowledge graph database.
     #[command(subcommand)] (Db, ops::Db),
+    /// Compare two runs: who moved, and which trait changes plausibly caused it.
+    (Diff, ops::Diff),
     /// Embed free-text node attributes into the sqlite-vec semantic index.
     (Embed, ops::Embed),
+    /// Explain a run for one applicant or vacancy: its list, eligibility, proposals and rejections.
+    (Explain, ops::Explain),
     /// Inspect the trait knowledge graph.
     #[command(subcommand)] (Graph, ops::Graph),
     /// Load and check dated hiring-history events.
     #[command(subcommand)] (History, ops::History),
     /// Ingest nodes, edges and attributes from a JSONL file.
     (Ingest, ops::Ingest),
+    /// Build preferences from the graph, run deferred acceptance, and store the run.
+    (Match, ops::Match),
+    /// List and show stored match runs.
+    #[command(subcommand)] (Runs, ops::Runs),
     /// Generate deterministic mock data.
     #[command(subcommand)] (Seed, ops::Seed),
     /// Find nodes most similar to a node by semantic embeddings and shared graph neighbors.
@@ -34,4 +42,6 @@ crate::command_enum! {
     #[command(subcommand)] (Trait, ops::Trait),
     /// Show version and build information.
     (Version, ops::Version),
+    /// Re-run and diff the match whenever the graph changes.
+    (Watch, ops::Watch),
 }

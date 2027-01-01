@@ -8,7 +8,6 @@ use gale_doe::data::SchoolBand;
 
 use crate::dist::{CertArea, Lang, Level, Status};
 use crate::rng::Stream;
-use crate::rows::borough_name as vocab_borough_name;
 use crate::world::{SeedApplicant, SeedSchool, SeedVacancy, World};
 
 /// Fill in every school's need, vacancy's description and applicant's
@@ -81,7 +80,7 @@ fn applicant_statement(a: &SeedApplicant, rng: &mut Stream) -> String {
             "My home is in {borough}.",
         ],
     )
-    .replace("{borough}", vocab_borough_name(a.home.borough));
+    .replace("{borough}", a.home.borough.name());
 
     join(&[
         opener
@@ -104,7 +103,7 @@ fn school_need(s: &SeedSchool, posted: &[&SeedVacancy], rng: &mut Stream) -> Str
     )
     .replace("{name}", &sch.name)
     .replace("{grades}", band_grades(sch.band))
-    .replace("{borough}", vocab_borough_name(sch.borough))
+    .replace("{borough}", sch.borough.name())
     .replace("{district}", &sch.district.to_string())
     .replace("{enrolment}", &sch.enrolment.to_string());
     let need = if s.hard_to_staff {

@@ -15,7 +15,6 @@ use gale_store::{AttrKey, ExternalId, IngestRecord, IngestValidator, NodeKind, R
 use serde_json::Value;
 
 pub use entities::{applicant, school, vacancy};
-pub use vocab::borough_name;
 
 /// Provenance written on every seeded edge and attribute.
 pub const SOURCE: &str = "gale-seed";

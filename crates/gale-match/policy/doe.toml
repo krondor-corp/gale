@@ -1,0 +1,61 @@
+# The DOE default match policy.
+#
+# `gale match` scores every eligible (applicant, vacancy) pair twice, once
+# for each side, as a weighted sum of features read from the trait graph.
+# Each side ranks only the counterparts that pass gale-doe's hard
+# eligibility rules, and keeps its top `--list-len`.
+#
+# Copy this file to `$GALE_HOME/gale.toml` (or pass `--policy <file>`) to
+# change a weight; a key left out keeps its value here. The run stores the
+# policy and its hash, so runs under different policies can be told apart.
+#
+# The typed-trait weights are the coefficients `gale seed world` plants in
+# `truth.json` (see `gale_seed::features`), so a seeded world is matched on
+# the utilities it was generated from.
+
+name = "doe-default"
+
+# How an applicant scores a vacancy at school j.
+[applicant]
+# Sum of the weights of the applicant's own `prefers` traits the vacancy
+# meets (gale-doe `ApplicantPreference`: borough, district, grade band,
+# school type; `max_commute_minutes` at an assumed 3 minutes per km).
+stated = 1.0
+# Per kilometre from the applicant's home to the school (haversine).
+distance_km = -0.15
+# The school is in the applicant's `home_borough`.
+same_borough = 0.5
+# The school is `hard_to_staff`.
+hts = -0.6
+# School `enrolment`, in thousands of students.
+enrolment = 0.2
+# School `need_index` (Economic Need Index, 0-1).
+need_index = -0.8
+# The applicant is `employed_at` the school.
+incumbent = 1.5
+# Jaccard overlap of the applicant's typed neighbours with the vacancy's and
+# its school's (licenses, languages, extensions, grade bands).
+graph = 0.5
+# Cosine similarity of the applicant's free-text embeddings with the
+# vacancy's and its school's (needs `gale embed`; 0 without embeddings).
+semantic = 1.0
+
+# How a school scores an applicant for one of its vacancies.
+[school]
+# Sum of the weights of the vacancy's and its school's `prefers` traits the
+# applicant meets (gale-doe `SchoolPreference`).
+stated = 1.0
+# Per year of `years_experience`.
+experience_years = 0.08
+# The applicant is an excessed (ATR) teacher.
+excessed = 1.0
+# The applicant holds a valid Bilingual Education Extension (7093).
+bilingual_ext = 0.7
+# The applicant holds the DOE license the vacancy requires.
+cert_match = 1.2
+graph = 0.5
+semantic = 1.0
+# Excessed teachers' priority (UFT Article 17B): "first" ranks every
+# eligible excessed teacher above every other applicant, by score within
+# each group; "none" ranks everyone by score.
+excessed_priority = "first"

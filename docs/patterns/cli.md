@@ -26,7 +26,8 @@ crates/gale-cli/src/
     └── ui/            # Presentation helpers, used by Display impls
         ├── mod.rs     # Plain mode
         ├── colors.rs  # Semantic colorers
-        └── output.rs  # Key/value lines, error chain formatter
+        ├── output.rs  # Key/value lines, error chain formatter
+        └── stream.rs  # Emitter: items streamed by long-running ops
 ```
 
 ## The Op Pattern
@@ -258,6 +259,18 @@ All presentation logic lives in `Display` impls on the output types; the JSON fo
 - Calling the op and printing via `Display` or JSON
 - Error formatting (colored error chain to stderr)
 - Exit codes (0 success, 1 error)
+
+## Streaming Ops
+
+An op that runs until interrupted (`gale watch`) cannot hand its output to `main.rs` at the end. Such an op takes a `ui::Emitter` in its `Context` and passes it typed items as they happen; its `run` still returns a final `Output` when it stops (for `watch`, after `--max-changes`).
+
+```rust
+type Context = (SemanticStore, MatchPolicy, Emitter);
+
+emitter.emit(&Tick::Changed { run, diff });   // typed data, never a string
+```
+
+The emitter applies the boundary's rules, so the op still formats nothing: each item prints through its `Display` impl, or under `--plain` as one compact JSON object per line (JSON Lines). Use it only for ops that stream; everything else returns its output.
 
 ## The `ui` Module
 

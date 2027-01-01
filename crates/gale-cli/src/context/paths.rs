@@ -9,7 +9,8 @@
 //!
 //! ```text
 //! $GALE_HOME/
-//! └── gale.db      # SQLite knowledge graph (gale-store)
+//! ├── gale.db      # SQLite knowledge graph (gale-store) and match runs (gale-match)
+//! └── gale.toml    # optional match policy (gale-match; DOE default when absent)
 //! ```
 
 use std::ffi::OsString;
@@ -21,6 +22,8 @@ pub const HOME_ENV: &str = "GALE_HOME";
 pub const DEFAULT_DIR: &str = ".gale";
 /// Database file name under the home directory.
 pub const DB_FILE: &str = "gale.db";
+/// Match policy file name under the home directory.
+pub const POLICY_FILE: &str = "gale.toml";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PathsError {
@@ -52,6 +55,11 @@ pub fn db_path(home: &Path) -> PathBuf {
     home.join(DB_FILE)
 }
 
+/// The match policy file under `home`.
+pub fn policy_path(home: &Path) -> PathBuf {
+    home.join(POLICY_FILE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +73,7 @@ mod tests {
         .unwrap();
         assert_eq!(home, PathBuf::from("/srv/gale"));
         assert_eq!(db_path(&home), PathBuf::from("/srv/gale/gale.db"));
+        assert_eq!(policy_path(&home), PathBuf::from("/srv/gale/gale.toml"));
     }
 
     #[test]

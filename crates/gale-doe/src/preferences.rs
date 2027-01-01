@@ -3,10 +3,12 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::applicant::Language;
-use crate::credentials::LicenseArea;
+use chrono::NaiveDate;
+
+use crate::applicant::{Applicant, Language};
+use crate::credentials::{LicenseArea, BILINGUAL_EXTENSION_CODE, GIFTED_EXTENSION_CODE};
 use crate::data::{Borough, SchoolBand};
-use crate::employer::{InstructionalSetting, SchoolType};
+use crate::employer::{InstructionalSetting, SchoolProfile, SchoolType, Vacancy};
 use crate::ids::DistrictNumber;
 
 /// Errors returned while constructing weighted preferences.
@@ -91,9 +93,145 @@ pub enum ApplicantPreference {
     InstructionalSetting { setting: InstructionalSetting },
 }
 
+impl SchoolPreference {
+    /* Getters */
+
+    /// True if `applicant` has the trait this preference asks for on `as_of`.
+    pub fn is_met_by(&self, applicant: &Applicant, as_of: NaiveDate) -> bool {
+        let holds_extension = |code: &str| {
+            applicant
+                .extensions
+                .iter()
+                .any(|e| e.code.as_str() == code && e.is_valid_on(as_of))
+        };
+        match self {
+            Self::GradeBandExperience { band, min_years } => {
+                applicant.experienced_bands.contains(band)
+                    && min_years.is_none_or(|m| applicant.years_experience >= m)
+            }
+            Self::BilingualExtension { language } => {
+                holds_extension(BILINGUAL_EXTENSION_CODE)
+                    && language.is_none_or(|l| applicant.has_language_on(l, as_of))
+            }
+            Self::ShortageArea { area } => applicant.licenses.iter().any(|l| l.area == *area),
+            Self::MinimumSeniority { min_years } => applicant
+                .seniority
+                .as_ref()
+                .is_some_and(|s| s.years_of_service >= *min_years),
+            Self::LanguageFluency { language } => applicant.has_language_on(*language, as_of),
+            Self::GiftedExtension => holds_extension(GIFTED_EXTENSION_CODE),
+            Self::PriorDoeService => applicant.status.has_prior_doe_service(),
+        }
+    }
+}
+
+impl ApplicantPreference {
+    /* Getters */
+
+    /// True if `vacancy`, posted by `school`, has what this preference asks
+    /// for. `commute_minutes` is the estimated commute to the school, when
+    /// known; a commute preference is unmet without one.
+    pub fn is_met_by(
+        &self,
+        vacancy: &Vacancy,
+        school: &SchoolProfile,
+        commute_minutes: Option<f64>,
+    ) -> bool {
+        match self {
+            Self::Borough { borough } => school.borough == *borough,
+            Self::District { district } => school.district == *district,
+            Self::MaxCommuteMinutes { minutes } => {
+                commute_minutes.is_some_and(|m| m <= f64::from(*minutes))
+            }
+            Self::GradeBand { band } => school.band == *band,
+            Self::SchoolType { school_type } => school.school_type == *school_type,
+            Self::HardToStaff => school.hard_to_staff,
+            Self::InstructionalSetting { setting } => vacancy.setting == *setting,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::applicant::{ApplicantStatus, ClearanceStatus};
+    use crate::credentials::{Extension, ExtensionKind, Subject};
+    use crate::employer::DateWindow;
+    use crate::grade::GradeSpan;
+    use crate::ids::{ApplicantId, CertificateCode, SchoolDbn, VacancyId};
+
+    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn maria_is_bilingual_in_spanish_and_meets_a_spanish_bilingual_preference_only() {
+        // Maria holds the Bilingual Education Extension for Spanish since 2022.
+        let maria = Applicant::new(
+            ApplicantId::new("maria").unwrap(),
+            "Maria",
+            ApplicantStatus::NewHire,
+            ClearanceStatus::Cleared,
+        )
+        .with_extension(
+            Extension::new(
+                CertificateCode::new(BILINGUAL_EXTENSION_CODE).unwrap(),
+                ExtensionKind::Bilingual,
+                "Bilingual Education Extension",
+                date(2022, 5, 1),
+                None,
+            )
+            .with_language(Language::Spanish),
+        );
+        let on = date(2026, 6, 1);
+
+        let spanish = SchoolPreference::BilingualExtension {
+            language: Some(Language::Spanish),
+        };
+        let mandarin = SchoolPreference::BilingualExtension {
+            language: Some(Language::Mandarin),
+        };
+        assert!(spanish.is_met_by(&maria, on));
+        assert!(!mandarin.is_met_by(&maria, on));
+        // Before the extension was issued, she does not meet it.
+        assert!(!spanish.is_met_by(&maria, date(2021, 1, 1)));
+        // A new hire has no prior DOE service.
+        assert!(!SchoolPreference::PriorDoeService.is_met_by(&maria, on));
+    }
+
+    #[test]
+    fn alice_wants_brooklyn_within_thirty_minutes_and_ps_11_is_in_brooklyn() {
+        let ps_11 = SchoolProfile {
+            dbn: SchoolDbn::new("15K011").unwrap(),
+            name: "P.S. 11".into(),
+            district: DistrictNumber::new(15).unwrap(),
+            borough: Borough::Brooklyn,
+            band: SchoolBand::Elementary,
+            school_type: SchoolType::Traditional,
+            hard_to_staff: false,
+            shortage_areas: Vec::new(),
+        };
+        let vacancy = Vacancy::new(
+            VacancyId::new("ps-11-1").unwrap(),
+            ps_11.dbn.clone(),
+            LicenseArea::Childhood1To6,
+            Subject::CommonBranch,
+            GradeSpan::grades_1_6(),
+            1,
+            DateWindow::new(date(2026, 5, 1), date(2026, 7, 31)).unwrap(),
+        );
+
+        let brooklyn = ApplicantPreference::Borough {
+            borough: Borough::Brooklyn,
+        };
+        let commute = ApplicantPreference::MaxCommuteMinutes { minutes: 30 };
+        assert!(brooklyn.is_met_by(&vacancy, &ps_11, None));
+        assert!(commute.is_met_by(&vacancy, &ps_11, Some(25.0)));
+        assert!(!commute.is_met_by(&vacancy, &ps_11, Some(45.0)));
+        // Without a commute estimate, a commute preference is not met.
+        assert!(!commute.is_met_by(&vacancy, &ps_11, None));
+        assert!(!ApplicantPreference::HardToStaff.is_met_by(&vacancy, &ps_11, None));
+    }
 
     #[test]
     fn weighted_traits_accept_finite_non_negative_weights_and_reject_invalid_ones() {

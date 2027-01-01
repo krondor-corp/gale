@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data) and `history ingest`/`history check` (dated hiring events). Matching commands (`gale match`) come next.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data), `history ingest`/`history check` (dated hiring events), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
 
 ## Install
 
@@ -29,7 +29,14 @@ gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (cu
 gale embed [--all|--since <rev>]                # embed free-text traits into sqlite-vec
 gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings + graph Jaccard)
 gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC hiring world
+gale match [--as-of <ts|rev>] [--proposer employers]    # build preferences, run deferred acceptance, store the run
+gale runs list | gale runs show 1               # stored runs
+gale explain 1 app:00042                        # why an applicant (or vacancy) got what it got
+gale diff 1 2                                   # who moved, and which trait changes plausibly caused it
+gale watch [--interval 2]                       # re-run and diff whenever the graph changes
 ```
+
+See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed → match → change a trait → watch/diff. Match weights come from a TOML policy: `--policy <file>`, else `$GALE_HOME/gale.toml`, else the DOE default in [`crates/gale-match/policy/doe.toml`](crates/gale-match/policy/doe.toml).
 
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
 
@@ -41,6 +48,7 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 |-------|------------|
 | `gale-cli` | The `gale` binary |
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
+| `gale-match` | Preferences from the graph (eligibility, typed traits, similarity), engine runs pinned to a revision, stored runs, explain and diff |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
 | `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation; a survival baseline (discrete-time hazard, Kaplan–Meier) for churn; choice situations built from dated hiring events, guarded against rows newer than the fit |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
