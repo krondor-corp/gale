@@ -70,6 +70,12 @@ fmt-check: ## Check code formatting
 refresh-data: ## Re-fetch and rebuild vendored CSVs in data/
 	python3 scripts/refresh-data.py
 
+# Dev-only: needs uv (https://docs.astral.sh/uv/). Tests never run this;
+# they read the committed fixture.
+.PHONY: ref-fixtures
+ref-fixtures: ## Regenerate the statsmodels conditional-logit fixture (needs uv)
+	uv run scripts/ref_logit.py
+
 .PHONY: clean
 clean: ## Clean cargo build artifacts
 	cargo clean
