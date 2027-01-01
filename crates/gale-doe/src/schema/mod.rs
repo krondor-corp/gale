@@ -225,6 +225,8 @@ pub enum DoeAttrKey {
     Tenured,
     PrincipalRelease,
     ResignedOn,
+    Seeking,
+    OpenMarket,
     Statement,
     MaxCommuteMinutes,
     Dbn,
@@ -274,6 +276,8 @@ impl DoeAttrKey {
             | Self::Tenured
             | Self::PrincipalRelease
             | Self::ResignedOn
+            | Self::Seeking
+            | Self::OpenMarket
             | Self::Statement
             | Self::MaxCommuteMinutes
             | Self::ApplicantStatement
@@ -324,6 +328,8 @@ impl FromStr for DoeAttrKey {
             "tenured" => Ok(Self::Tenured),
             "principal_release" => Ok(Self::PrincipalRelease),
             "resigned_on" => Ok(Self::ResignedOn),
+            "seeking" => Ok(Self::Seeking),
+            "open_market" => Ok(Self::OpenMarket),
             "statement" => Ok(Self::Statement),
             "max_commute_minutes" => Ok(Self::MaxCommuteMinutes),
             "dbn" => Ok(Self::Dbn),

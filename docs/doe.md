@@ -175,7 +175,10 @@ and rolls back the entire batch.
 - **`applicant`:** `status`, `clearance`, `years_experience`, `seniority_years`,
   `tenured`, `principal_release`, `resigned_on`, `statement`,
   `max_commute_minutes`, `applicant_statement` (free text), `home_district`,
-  `home_borough`, `lat`, `lon` (home location)
+  `home_borough`, `lat`, `lon` (home location), `seeking` (boolean; `false`
+  when the applicant is off the market: hired, withdrawn or resigned),
+  `open_market` (boolean; set on Open Market Transfer applicants while the
+  window is open, by the mock feed)
 - **`school`:** `dbn`, `district`, `borough`, `grade_band`, `school_type`,
   `hard_to_staff`, `shortage_areas`, `school_need` (free text), `enrolment`,
   `need_index` (Economic Need Index, `0..=1`), `lat`, `lon`
@@ -209,6 +212,8 @@ bilingual seat, …). Reading is lenient, as the graph need not be validated:
 - A node that cannot be read (a vacancy with no grade span, posting window,
   license area or posting school; a school with no grade band) is left out
   and reported as a `MarketIssue`, as is any value that does not parse.
+- An applicant with `seeking: false` is not looking for a position and is
+  left out of the market (not an issue). No `seeking` means looking.
 - `prefers` edges become typed preferences: an applicant's to a borough,
   district, grade band or school type (`ApplicantPreference`), plus
   `max_commute_minutes`; a vacancy's or its school's to an extension,
