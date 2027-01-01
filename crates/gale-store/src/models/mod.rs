@@ -3,6 +3,7 @@
 pub mod attr;
 pub mod edge;
 pub mod graph;
+mod known_at;
 pub mod node;
 pub mod revision;
 

@@ -1,0 +1,32 @@
+//! `gale-sim` — pure policy what-ifs over deferred acceptance.
+//!
+//! No IO, no clock, no OS randomness: anything random takes its seed as a
+//! parameter. Depends on `gale-engine` only.
+//!
+//! # Pipeline
+//!
+//! A [`World`] (teachers, schools, seats, features) plus a [`Policy`] with a
+//! [`PolicyDelta`] applied becomes an engine `Instance`:
+//!
+//! 1. [`Utilities::of`] scores every pair: `u_ij` (teacher `i` for school
+//!    `j`) and `v_ji` (school `j` for teacher `i`).
+//! 2. [`is_eligible`] is the hard filter: ineligible pairs are on neither list.
+//! 3. [`build_instance`] ranks by utility and drops pairs below either
+//!    side's outside option.
+//!
+//! [`Comparison::run`] runs deferred acceptance both ways on that instance
+//! and reports [`Metrics`] for each matching.
+
+mod metrics;
+mod pipeline;
+mod policy;
+mod world;
+
+pub use metrics::{Comparison, Metrics, SimError};
+pub use pipeline::{build_instance, is_eligible, Utilities};
+pub use policy::{
+    CertRule, CertRuling, ExcessedPriority, Override, Policy, PolicyDelta, PolicyError,
+};
+pub use world::{
+    Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
+};

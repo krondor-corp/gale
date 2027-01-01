@@ -5,6 +5,7 @@ members = [
     "crates/gale-doe",
     "crates/gale-engine",
     "crates/gale-semantic",
+    "crates/gale-sim",
     "crates/gale-store",
     "crates/gale-wasm",
 ]
@@ -41,6 +42,12 @@ fastembed = { version = "8.2", default-features = false, features = ["onnx", "or
 # WebAssembly (gale-wasm, wasm32 only)
 js-sys = "0.3"
 wasm-bindgen = "0.2"
+# Simulation (gale-sim): parallel Monte Carlo, linear algebra, seeded RNG
+rayon = "1.12"
+nalgebra = "0.35"
+# No default features: no OS RNG (`thread_rng`, `getrandom`); seeds are always passed in.
+rand = { version = "0.10", default-features = false, features = ["alloc"] }
+rand_chacha = { version = "0.10", default-features = false }
 
 # Utility
 thiserror = "1.0"

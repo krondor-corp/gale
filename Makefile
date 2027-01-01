@@ -90,6 +90,12 @@ site-serve: ## Serve site/dist at http://localhost:8000 (SITE_PORT=…)
 	@test -f $(SITE_DIST)/index.html || { echo "No $(SITE_DIST); run 'make site' first."; exit 1; }
 	python3 -m http.server $(SITE_PORT) --directory $(SITE_DIST)
 
+.PHONY: pages
+pages: site ## Publish the built site into docs/ (served by GitHub Pages from main:/docs); commit the result
+	rm -rf docs/pkg docs/img docs/*.html docs/*.js docs/*.css
+	cp -r $(SITE_DIST)/* docs/
+	touch docs/.nojekyll
+
 .PHONY: site-check
 site-check: ## Check the wasm build against the native fixed-seed fixture and time 1,000 applicants
 	node site/scripts/check-wasm.mjs $(SITE_DIST)/pkg

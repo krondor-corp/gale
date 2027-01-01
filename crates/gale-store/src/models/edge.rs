@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::database::Database;
 use crate::error::StoreError;
 use crate::ids::{EdgeId, NodeId, Relation, Revision};
+use crate::models::known_at::{self, KnownAt};
 use crate::models::node::{row_to_node_at, Node};
 use crate::time::{format_timestamp, parse_timestamp};
 
@@ -100,6 +101,33 @@ impl Edge {
                     out.push(row??);
                 }
             }
+        }
+        Ok(out)
+    }
+
+    /// All edges known at `revision` to be active at `valid_ts`, ordered by `id`.
+    ///
+    /// Bitemporal: edges created after `revision` are hidden however early their
+    /// `valid_from`, and closes recorded after `revision` are ignored (see
+    /// [`crate::GraphSnapshot::known_at`]).
+    pub fn list_known_at(
+        valid_ts: DateTime<Utc>,
+        revision: Revision,
+        db: &Database,
+    ) -> Result<Vec<Self>, StoreError> {
+        let known = KnownAt::new(valid_ts, revision);
+        let mut stmt = db.conn().prepare(&format!(
+            "SELECT id, src, rel, dst, value, weight, source,
+                    valid_from, valid_to, created_revision, closed_revision
+             FROM edges
+             WHERE {}
+             ORDER BY id ASC",
+            known_at::predicate("")
+        ))?;
+        let rows = stmt.query_map(&known.params()[..], row_to_edge)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
         }
         Ok(out)
     }
