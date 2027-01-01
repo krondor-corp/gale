@@ -22,6 +22,7 @@ mod situation;
 
 use thiserror::Error;
 
+pub(crate) use fit::fit_objective;
 pub use fit::{feature_hash, Estimate};
 pub use logit::ConditionalLogit;
 pub use newton::{maximize, Evaluation, NewtonFit, NewtonOptions, Objective};

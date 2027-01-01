@@ -1,5 +1,6 @@
-//! Fitting a conditional logit: the estimate, its covariance (plain and
-//! clustered), and what it was estimated on.
+//! Fitting a log-likelihood (the conditional logit, the discrete-time
+//! hazard): the estimate, its covariance (plain and clustered), and what it
+//! was estimated on.
 
 use std::collections::BTreeMap;
 
@@ -9,7 +10,7 @@ use super::logit::ConditionalLogit;
 use super::newton::{maximize, NewtonOptions, Objective};
 use super::EstimateError;
 
-/// A fitted conditional logit.
+/// A fitted conditional logit or discrete-time hazard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Estimate {
     /// Maximum-likelihood coefficients, one per feature.
@@ -26,7 +27,8 @@ pub struct Estimate {
     pub converged: bool,
     /// Newton steps taken.
     pub steps: usize,
-    /// How the choice sets were drawn, as recorded by the caller.
+    /// How the choice sets (for a hazard, the risk sets) were drawn, as
+    /// recorded by the caller.
     pub choice_set: String,
     /// What each coefficient is for.
     pub feature_names: Vec<String>,
@@ -38,43 +40,66 @@ pub struct Estimate {
 impl ConditionalLogit {
     /// Maximum-likelihood fit by Newton–Raphson from `beta = 0`.
     pub fn fit(&self, options: &NewtonOptions) -> Result<Estimate, EstimateError> {
-        let newton = maximize(self, DVector::zeros(self.dim()), options)?;
-        let sigma_hat = (-&newton.evaluation.hessian)
-            .try_inverse()
-            .ok_or(EstimateError::NotNegativeDefinite { step: newton.steps })?;
-        let sigma_cluster = self.clustered(&newton.theta, &sigma_hat);
-        Ok(Estimate {
-            beta_hat: newton.theta,
-            sigma_hat,
-            sigma_cluster,
-            loglik: newton.evaluation.value,
-            converged: newton.converged,
-            steps: newton.steps,
-            choice_set: self.choice_set.clone(),
-            feature_names: self.feature_names.clone(),
-            feature_hash: feature_hash(&self.feature_names),
-        })
+        fit_objective(
+            self,
+            |beta| self.scores(beta),
+            self.feature_names.clone(),
+            self.choice_set.clone(),
+            options,
+        )
     }
+}
 
-    /// The sandwich `Sigma (sum_g s_g s_g') Sigma * G / (G - 1)`, where `s_g`
-    /// is cluster `g`'s summed score.
-    fn clustered(&self, beta: &DVector<f64>, sigma: &DMatrix<f64>) -> Option<DMatrix<f64>> {
-        let k = self.dim();
-        let mut by_cluster: BTreeMap<u32, DVector<f64>> = BTreeMap::new();
-        for (cluster, score) in self.scores(beta) {
-            *by_cluster
-                .entry(cluster)
-                .or_insert_with(|| DVector::zeros(k)) += score;
-        }
-        let g = by_cluster.len() as f64;
-        if g < 2.0 {
-            return None;
-        }
-        let meat = by_cluster
-            .values()
-            .fold(DMatrix::zeros(k, k), |m, s| m + s * s.transpose());
-        Some(sigma * meat * sigma * (g / (g - 1.0)))
+/// Maximum-likelihood fit of any log-likelihood by [`maximize`] from zero,
+/// with its plain and clustered covariance.
+///
+/// The one fitting path: the conditional logit and the discrete-time hazard
+/// ([`crate::survival::DiscreteHazard`]) both come through here, so they
+/// share the Newton–Raphson code and its covariance. `scores` gives each
+/// observation's cluster and score (gradient of its log-likelihood term).
+pub(crate) fn fit_objective(
+    objective: &impl Objective,
+    scores: impl Fn(&DVector<f64>) -> Vec<(u32, DVector<f64>)>,
+    feature_names: Vec<String>,
+    choice_set: String,
+    options: &NewtonOptions,
+) -> Result<Estimate, EstimateError> {
+    let newton = maximize(objective, DVector::zeros(objective.dim()), options)?;
+    let sigma_hat = (-&newton.evaluation.hessian)
+        .try_inverse()
+        .ok_or(EstimateError::NotNegativeDefinite { step: newton.steps })?;
+    let sigma_cluster = clustered(scores(&newton.theta), &sigma_hat);
+    Ok(Estimate {
+        beta_hat: newton.theta,
+        sigma_hat,
+        sigma_cluster,
+        loglik: newton.evaluation.value,
+        converged: newton.converged,
+        steps: newton.steps,
+        choice_set,
+        feature_hash: feature_hash(&feature_names),
+        feature_names,
+    })
+}
+
+/// The sandwich `Sigma (sum_g s_g s_g') Sigma * G / (G - 1)`, where `s_g` is
+/// cluster `g`'s summed score.
+fn clustered(scores: Vec<(u32, DVector<f64>)>, sigma: &DMatrix<f64>) -> Option<DMatrix<f64>> {
+    let k = sigma.nrows();
+    let mut by_cluster: BTreeMap<u32, DVector<f64>> = BTreeMap::new();
+    for (cluster, score) in scores {
+        *by_cluster
+            .entry(cluster)
+            .or_insert_with(|| DVector::zeros(k)) += score;
     }
+    let g = by_cluster.len() as f64;
+    if g < 2.0 {
+        return None;
+    }
+    let meat = by_cluster
+        .values()
+        .fold(DMatrix::zeros(k, k), |m, s| m + s * s.transpose());
+    Some(sigma * meat * sigma * (g / (g - 1.0)))
 }
 
 impl Estimate {
