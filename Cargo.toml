@@ -6,6 +6,7 @@ members = [
     "crates/gale-engine",
     "crates/gale-semantic",
     "crates/gale-store",
+    "crates/gale-wasm",
 ]
 
 [workspace.package]
