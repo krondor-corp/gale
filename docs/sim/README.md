@@ -78,6 +78,49 @@ baseline delta (placed, hts fill): +0.2pp, +8.4pp   (95% over draws: [+0.1,+0.4]
 - **Saving** (unless `--no-save`): both policy files verbatim (`sim_policy`, de-duplicated), the run (`sim_run`: pin `as_of`/`as_of_revision`, seed, draws, world hash, engine version, and in `params_json` the `gale_sim` policy ids, welfare weights, world size and embedder), one `sim_result` row per matching and metric (`placed_pct`, …; the baseline's prefixed `baseline.`, per-draw differences `delta.`), and with `--keep-draws` every draw's three matchings of the policy in `sim_draw` (per teacher a little-endian `u32` vacancy index, `u32::MAX` unplaced).
 - **`gale sim show <run>`** rebuilds the report from those rows: its `--plain` JSON equals the run's. **`--replay`** re-reads the stored pin and policy files, fails if the world no longer hashes the same, reruns on `--jobs` threads and fails unless every stored number (compared as bits) and kept draw is the same.
 
+## `gale sim sweep` and `gale sim compare`
+
+A sweep is the prototype's HTS chart on the graph. On the same 500-applicant world:
+
+```
+$ gale sim sweep --policy default.toml --param hts_bonus=0:4:0.5 --draws 100 --seed 7 --out sweep.csv
+sweep 1  policy=default  draws=100  seed=7  as-of=2026-06-01T09:00:00.000000000Z (r3)  500 applicants, 337 vacancies, 400 seats; applicant-optimal
+hts_bonus  hts_fill  other_fill  placed
+0.0        71.6%     80.0%       61.0%
+0.5        74.3%     78.2%       61.2%
+1.0        77.1%     76.1%       61.2%
+1.5        79.8%     74.1%       61.3%
+2.0        81.9%     72.5%       61.3%
+2.5        83.7%     71.2%       61.3%
+3.0        85.1%     70.2%       61.4%
+3.5        86.0%     69.5%       61.4%
+4.0        86.7%     68.9%       61.4%
+```
+
+The shape is the prototype's: hard-to-staff fill rises with the bonus, other schools' fill falls, and placements barely move. The levels differ: `gale seed`'s applicants are eligible for fewer seats than the prototype's (so about 61% are placed, not 91%), and the DOE default's HTS aversion is `hts = -0.6` on top of the need-index weight. `gale-match`'s `tests/sim_sweep.rs` asserts the shape on a seeded 300-applicant world: HTS fill never falls and other fill never rises from one point to the next, each moves by more than 10 and 5 points from 0 to 4, and placed stays within 2 points.
+
+- **`--param name=start:stop:step`** sweeps a knob over a range, both ends included (`hts_bonus=0:4:0.5` is nine points); **`name=a,b,…`** over a list (`excessed_priority=none,first`, `hts_bonus=0,1.5`). Names are `gale_sim::Override` keys: `hts_bonus`, `excessed_priority`, `cert_rule.<rule>`. Repeat `--param` for a grid: the cartesian product, the first parameter varying slowest, at most 1,000 points. Each point overrides the base policy's knobs (`[sim] hts_bonus`, `[school] excessed_priority`); its match weights make the world, which every point shares.
+- **Common random numbers**: every point runs with the same seed, so the same taste noise on every pair; points differ by the policy alone (`MonteCarlo::sweep`, whose points are byte-identical to runs of each point's policy).
+- **Welfare-max** is off unless `--welfare-max`: a sweep is many runs, and the table shows the applicant-optimal matching's fill rates.
+- **`--out f.csv`** writes one row per grid point after a header: each parameter, then per matching (`applicant_opt`, `school_opt`, and `welfare_max` if solved) and metric its mean and 95% interval (`applicant_opt.hts_fill_pct`, `applicant_opt.hts_fill_pct.lo`, `applicant_opt.hts_fill_pct.hi`, …). `--plain` prints the whole report as JSON: `params` and per point its levels, `gale_sim` policy id and summary.
+- **Saving** (unless `--no-save`): the base policy file (`sim_policy`), one `sim_run` of kind `sweep` (pin, seed, draws, world hash, engine version, and in `params_json` the `--param`s and each point's levels and policy id), and each point's metrics as `sim_result` rows in group (`grp`) `hts_bonus=0.5[,excessed_priority=first]`. `gale sim show <sweep>` rebuilds the table from them; `--replay` is for runs only.
+
+`gale sim compare <a> <b>` says who a policy moves. Both runs must have kept their draws (`gale sim run --keep-draws`) and be of the same world, so indices name the same applicants and vacancies; with the same seed their draws share noise. Draw `d` of `a` is diffed against draw `d` of `b` with `gale_engine::diff` (moved, gained, lost, unchanged), on `--matching` (default `applicant-opt`):
+
+```
+$ gale sim compare 2 3
+run 2 (default) → run 3 (hts-incentive)  applicant_opt  10 draws, same seed
+per draw: 85.3 moved, 8.3 gained, 7.7 lost, 398.7 unchanged  (of 500 applicants)
+applicant       moved  gained  lost  placed a  placed b  usual a → usual b
+app:00291       9      0       0     10/10     10/10     vac:06M366:001 → vac:10X023:005
+…
+vacancy         hts  seats  filled a  filled b  arrivals  departures
+vac:15K698:001  yes  2      1.10      1.80      1.00      0.30
+…
+```
+
+Applicants are listed by the draws they changed in (the text shows 20, `--plain` all), with their most frequent vacancy in each run; vacancies by the change in mean seats filled, with mean arrivals and departures per draw. The world is re-read from `a`'s pin to name them, and must still hash as stored. `tests/sim_sweep.rs` compares the planted `excessed-priority` scenario under `excessed_priority = "none"` and `"first"` (no taste noise): Bob holds P.S. 11's seat in every draw of the first, Alice, as `expect.json` plants, in every draw of the second.
+
 ## Reproduce
 
 ```bash
