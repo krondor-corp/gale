@@ -38,11 +38,9 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 sqlite-vec = "0.1.9"
 fastembed = { version = "8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"] }
 
-# Simulation (gale-sim): parallel Monte Carlo, linear algebra, seeded RNG
+# Simulation (gale-sim): parallel Monte Carlo, seeded RNG
 rayon = "1.12"
-nalgebra = "0.35"
-# No default features: no OS RNG (`thread_rng`, `getrandom`); seeds are always passed in.
-rand = { version = "0.10", default-features = false, features = ["alloc"] }
+# No default features: no OS RNG (`getrandom`); seeds are always passed in.
 rand_chacha = { version = "0.10", default-features = false }
 
 # Utility

@@ -1,9 +1,10 @@
 //! A toy world becomes an engine instance, and a policy delta changes it.
 
+use gale_engine::Instance;
 use gale_engine::{deferred_acceptance, ApplicantId, EmployerId, Proposer};
 use gale_sim::{
     build_instance, Comparison, Eligibility, Features, Override, PairFeatures, Policy, PolicyDelta,
-    SchoolFeatures, TeacherFeatures, World,
+    SchoolFeatures, TeacherFeatures, Utilities, World,
 };
 
 const ALICE: ApplicantId = ApplicantId::new(0);
@@ -26,7 +27,8 @@ fn alice_bob_ps_11_and_ps_42() -> World {
         hard_to_staff,
         outside_option: 0.0,
     };
-    let pair = |teacher_value, school_value| PairFeatures {
+    let pair = |school: EmployerId, teacher_value, school_value| PairFeatures {
+        school: school.index(),
         eligibility: Eligibility::Eligible,
         teacher_value,
         school_value,
@@ -40,11 +42,16 @@ fn alice_bob_ps_11_and_ps_42() -> World {
             schools: vec![school(true), school(false)],
             pairs: vec![
                 //       P.S. 11          P.S. 42
-                vec![pair(1.5, 2.0), pair(2.0, 2.0)], // Alice
-                vec![pair(1.5, 1.0), pair(2.0, 1.0)], // Bob
+                vec![pair(PS_11, 1.5, 2.0), pair(PS_42, 2.0, 2.0)], // Alice
+                vec![pair(PS_11, 1.5, 1.0), pair(PS_42, 2.0, 1.0)], // Bob
             ],
         },
+        taste_noise: 0.0,
     }
+}
+
+fn instance(world: &World, policy: &Policy) -> Instance {
+    build_instance(world, policy, &Utilities::of(world, policy).unwrap())
 }
 
 #[test]
@@ -53,7 +60,7 @@ fn an_hts_bonus_puts_ps_11_on_alice_and_bobs_lists_and_fills_it() {
     let base = Policy::default();
 
     // --- Without a bonus, P.S. 11 is below both teachers' outside option ---
-    let before = build_instance(&world, &base).unwrap();
+    let before = instance(&world, &base);
     assert_eq!(before.applicant_prefs[ALICE.index()], vec![PS_42]);
     assert_eq!(before.applicant_prefs[BOB.index()], vec![PS_42]);
     assert!(before.employer_prefs[PS_11.index()].is_empty());
@@ -67,7 +74,7 @@ fn an_hts_bonus_puts_ps_11_on_alice_and_bobs_lists_and_fills_it() {
 
     // --- `hts_bonus = 1.0` lifts P.S. 11 to 2.5, above P.S. 42 ---
     let delta = PolicyDelta(vec!["hts_bonus = 1.0".parse::<Override>().unwrap()]);
-    let after = build_instance(&world, &base.with(&delta)).unwrap();
+    let after = instance(&world, &base.with(&delta));
     assert_eq!(after.applicant_prefs[ALICE.index()], vec![PS_11, PS_42]);
     assert_eq!(after.applicant_prefs[BOB.index()], vec![PS_11, PS_42]);
     assert_eq!(after.employer_prefs[PS_11.index()], vec![ALICE, BOB]);
@@ -93,11 +100,11 @@ fn changing_nothing_leaves_alice_and_bobs_lists_unchanged() {
     let world = alice_bob_ps_11_and_ps_42();
     let base = Policy::default();
 
-    let untouched = build_instance(&world, &base).unwrap();
-    let empty_delta = build_instance(&world, &base.with(&PolicyDelta::default())).unwrap();
+    let untouched = instance(&world, &base);
+    let empty_delta = instance(&world, &base.with(&PolicyDelta::default()));
     // A bonus of zero is a delta that changes nothing, too.
     let zero_bonus = PolicyDelta(vec![Override::HtsBonus(0.0)]);
-    let zero = build_instance(&world, &base.with(&zero_bonus)).unwrap();
+    let zero = instance(&world, &base.with(&zero_bonus));
 
     assert_eq!(empty_delta, untouched);
     assert_eq!(zero, untouched);
