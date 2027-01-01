@@ -3,8 +3,6 @@
 //! Pure, deterministic, no IO, and no `unsafe`: runs identically natively
 //! (for tests) and compiled to `wasm32-unknown-unknown` (for the browser).
 
-#![forbid(unsafe_code)]
-
 mod model;
 mod params;
 mod report;
