@@ -21,11 +21,13 @@ use crate::noise::draw_seed;
 use crate::pipeline::Utilities;
 use crate::policy::Policy;
 use crate::summary::ComparisonSummary;
+use crate::welfare::WelfareWeights;
 use crate::world::World;
 
 /// How to run: which seed, how many draws, on how many threads, whether to
-/// solve for welfare-max, and whether to keep every draw's matchings.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// solve for welfare-max and how to weigh each side's welfare, and whether
+/// to keep every draw's matchings.
+#[derive(Debug, Clone, PartialEq)]
 pub struct MonteCarlo {
     pub seed: u64,
     /// At least 1.
@@ -37,6 +39,10 @@ pub struct MonteCarlo {
     /// it the summary and kept draws have no welfare-max, and the
     /// deferred-acceptance results are unchanged. Part of the [`RunKey`].
     pub welfare_max: bool,
+    /// How much each side's normalised utility counts in welfare, both in
+    /// welfare-max and in every matching's `welfare_normalized`. Part of
+    /// the [`RunKey`].
+    pub welfare_weights: WelfareWeights,
     /// Keep each draw's matchings in the result (memory grows with
     /// `draws × teachers`).
     pub keep_draws: bool,
@@ -80,13 +86,14 @@ struct Outcome {
 
 impl MonteCarlo {
     /// `draws` draws seeded with `seed`, one thread per CPU, welfare-max
-    /// solved, matchings not kept.
+    /// solved with weights `1,1`, matchings not kept.
     pub fn new(seed: u64, draws: u32) -> Self {
         Self {
             seed,
             draws,
             jobs: 0,
             welfare_max: true,
+            welfare_weights: WelfareWeights::default(),
             keep_draws: false,
         }
     }
@@ -166,7 +173,14 @@ impl MonteCarlo {
         let seed = draw_seed(self.seed, d);
         policies.map(|policy| {
             let utilities = Utilities::drawn(world, policy, seed)?;
-            let solved = Comparison::solve(world, policy, &utilities, solver, self.welfare_max)?;
+            let solved = Comparison::solve(
+                world,
+                policy,
+                &utilities,
+                solver,
+                self.welfare_max,
+                self.welfare_weights,
+            )?;
             Ok(Outcome {
                 comparison: solved.comparison,
                 matchings: self.keep_draws.then(|| DrawMatchings {
@@ -190,7 +204,7 @@ impl MonteCarlo {
     ) -> Result<Run, SimError> {
         let summary = ComparisonSummary::of(&comparisons(&outcomes)).ok_or(SimError::NoDraws)?;
         Ok(Run {
-            key: RunKey::new(world, policy, self.seed, self.draws, self.welfare_max),
+            key: RunKey::new(world, policy, self),
             summary,
             draws: self
                 .keep_draws
