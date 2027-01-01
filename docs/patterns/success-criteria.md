@@ -30,7 +30,7 @@ cargo test --workspace --all-features
 
 ## CI Pipeline
 
-GitHub Actions CI (`.github/workflows/ci.yml` → `ci-rust.yml`) runs on every push to `main` and every PR.
+GitHub Actions CI (`.github/workflows/ci.yml` → `ci-rust.yml`) runs on every push to `main` and every PR. It runs the same Makefile targets, so a green `make check` + `make test` locally means a green CI.
 
 ### Checks That Run
 
