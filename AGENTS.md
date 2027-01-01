@@ -57,7 +57,7 @@ site/              # GitHub Pages site: static files in src/, built into dist/ b
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
 - `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
 - `gale similar <node> [--kind vacancy] [-k 10]` — find similar nodes by semantic embeddings and shared typed graph neighbors
-- `gale history ingest <file.jsonl> [--source S]` — load dated hiring events as one revision, idempotent on the event `external_id`
+- `gale history ingest <file.jsonl> [--source S] [--at TS]` — load dated hiring events as one revision, idempotent on the event `external_id`
 - `gale history check` — event counts and date ranges per kind, and what the missing kinds rule out
 - `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` — write a deterministic mock NYC hiring world (`applicants.jsonl`, `schools.jsonl`, `vacancies.jsonl`, `truth.json`, `manifest.json`)
 - `gale match [--as-of <ts|rev>] [--proposer applicants|employers] [--policy f] [--seed n] [--list-len n]` — build preferences from the graph, run deferred acceptance, store and summarize the run (policy: `--policy`, else `$GALE_HOME/gale.toml`, else the DOE default)

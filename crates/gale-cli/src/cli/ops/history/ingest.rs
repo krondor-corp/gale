@@ -7,7 +7,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use clap::Args;
 use gale_store::{
     ingest_history_reader, Database, HistoryIngestOptions, HistoryIngestReport, StoreError,
@@ -25,6 +25,10 @@ pub struct Ingest {
     /// (defaults to `doe:<file name>`; the mock feed passes `mock:gale-seed@<sha>`).
     #[arg(long)]
     pub source: Option<String>,
+    /// UTC timestamp the revision is stamped with (RFC 3339, defaults to now).
+    /// Replaying dated files, pass the day, as for `gale ingest --at`.
+    #[arg(long)]
+    pub at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -68,7 +72,7 @@ impl Op for Ingest {
                 .map_or_else(|| file_label.clone(), |n| n.to_string_lossy().into_owned());
             format!("doe:{name}")
         });
-        let options = HistoryIngestOptions::new(&source, Utc::now())
+        let options = HistoryIngestOptions::new(&source, self.at.unwrap_or_else(Utc::now))
             .with_summary(format!("history ingest {file_label}"));
 
         let report = if self.file == Path::new("-") {

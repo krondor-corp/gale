@@ -7,7 +7,7 @@ All history enters through this one format. The mock feed fills it today; real N
 ## Two clocks
 
 - `at` is **when the event happened** (stored as `occurred_at`).
-- The store **revision** is **when gale learned of it** (stored as `created_revision`). A file loads in one revision.
+- The store **revision** is **when gale learned of it** (stored as `created_revision`). A file loads in one revision. The revision is stamped with `--at` (RFC 3339, default now), like `gale ingest --at`; replaying dated files, pass each file's day so `gale match` pins and the store's valid time line up.
 
 A fit made as of revision `R` reads `HistEvent::list_known_at(valid_ts, R)`: events with `occurred_at <= valid_ts` and `created_revision <= R`. A back-dated event loaded after `R` stays invisible to it, however early it happened. This is the same convention as the trait graph's `GraphSnapshot::known_at` (see [`ingest.md`](ingest.md)); events are never closed, so there is no close to ignore.
 
@@ -130,7 +130,7 @@ The outside option has utility 0: for a teacher, leaving the system; for a schoo
 gale db init
 gale ingest roster.jsonl                         # teachers and schools as nodes
 gale history ingest hires-2024.jsonl             # source: doe:hires-2024.jsonl
-gale history ingest mock-history.jsonl --source mock:gale-seed@abc1234
+gale history ingest feed/2026-06-15.history.jsonl --source mock:gale-seed@abc1234 --at 2026-06-15T09:00:00Z
 cat hires-2024.jsonl | gale history ingest -     # from stdin
 gale history check
 gale --plain history check
