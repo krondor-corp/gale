@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed` and `similar`. Matching commands (`gale match`) and mock data (`gale seed`) come next.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar` and `seed world` (deterministic mock data). Matching commands (`gale match`) come next.
 
 ## Install
 
@@ -26,7 +26,10 @@ gale trait show alice [--history]               # show a node's traits (or full 
 gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (current or as-of)
 gale embed [--all|--since <rev>]                # embed free-text traits into sqlite-vec
 gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings + graph Jaccard)
+gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC hiring world
 ```
+
+`gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
 
 `GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
@@ -37,8 +40,11 @@ gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings
 | `gale-cli` | The `gale` binary |
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
-| `gale-store` | The SQLite knowledge graph of applicant and employer traits |
+| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation |
+| `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
+| `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
+| `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
 
 ## Development
 
@@ -52,8 +58,24 @@ gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
 | `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` (needs `mdb-export` from mdbtools for the NYSED Access databases) |
+| `make ref-fixtures` | Regenerate the statsmodels conditional-logit test fixture (dev-only; needs [uv](https://docs.astral.sh/uv/)) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
-| `make clean` | `cargo clean` |
+| `make site` / `make site-serve` / `make site-check` | Build the site into `site/dist` / serve it / check the wasm build against the native fixture |
+| `make clean` | `cargo clean` and remove `site/dist` |
+
+## Site
+
+The GitHub Pages site lives in `site/`: plain HTML, CSS and JavaScript in `site/src`, with hand-drawn SVG charts, and an interactive simulator that runs `gale-engine` as WebAssembly (`crates/gale-wasm`). It needs `wasm-pack` and the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+
+```bash
+make site          # build the wasm package and the site into site/dist
+make site-serve    # serve site/dist at http://localhost:8000 (SITE_PORT=… to change)
+make site-check    # run the wasm build in Node: compare with the native fixed-seed fixture, time 1,000 applicants
+```
+
+`site/pages.yml.example` is the GitHub Actions workflow that builds the site with `make site` and deploys it with `actions/deploy-pages` on pushes to `main`; it goes in `.github/workflows/pages.yml`.
 
 Contributor and agent docs are in [`AGENTS.md`](AGENTS.md) and [`docs/patterns/`](docs/patterns/index.md).
+
+The live site is served by GitHub Pages from `docs/` on `main`: https://krondor-corp.github.io/gale/. After changing the site or the engine, run `make pages` and commit `docs/` in the same PR.

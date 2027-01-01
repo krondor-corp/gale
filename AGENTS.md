@@ -14,6 +14,10 @@ make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
 make refresh-data             # Re-fetch and rebuild vendored CSVs in data/
+make ref-fixtures             # Regenerate the statsmodels logit fixture (dev-only, needs uv)
+make site                     # Build the GitHub Pages site (wasm + static files) into site/dist
+make site-serve               # Serve site/dist at http://localhost:8000
+make site-check               # Check the wasm build against the native fixed-seed fixture
 make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
 make install                  # Release install into ~/.cargo/bin
 make uninstall                # Remove ~/.cargo/bin/gale
@@ -28,15 +32,19 @@ crates/
 ├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
 ├── gale-semantic/ # Semantic embeddings (`sqlite-vec`), embedders, semantic + graph similarity
+├── gale-sim/      # Pure policy what-ifs: World + PolicyDelta → engine Instance, metrics, Monte Carlo; conditional logit estimator. No IO
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
-└── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
+├── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
+├── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`)
+└── gale-wasm/     # The site's simulator: synthetic NYC world + gale-engine, for wasm32
 
-data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md)
-scripts/           # Utility scripts (`refresh-data.py`, `nysed_staff.py`; refresh needs `mdb-export` from mdbtools)
+data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md), seed distributions
+scripts/           # Utility scripts, run with uv (`uv run scripts/…`): `refresh-data.py` + `nysed_staff.py` (refresh needs `mdb-export` from mdbtools), `ref_logit.py`
 docs/              # Contributor/agent documentation
+site/              # GitHub Pages site: static files in src/, built into dist/ by `make site`
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
+`gale-store` implements the time-versioned SQLite trait graph (valid-time `GraphSnapshot::at` reads, and bitemporal `GraphSnapshot::known_at(valid_ts, revision)` reads of what was known at a revision) and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`. `gale-sim` is the pure simulation layer (depends on `gale-engine` only; no IO, no clock, seeds always passed in): a `World` of teachers, schools, seats and features plus a `Policy` with typed `PolicyDelta` overrides (`hts_bonus = 1.5`, `excessed_priority = "first"`, `cert_rule.swd_7_12 = "allow-extension"`) becomes an engine `Instance` (utilities `u_ij`/`v_ji`, eligibility as a hard filter, outside options), and `Comparison::run` reports `Metrics` for teacher- and school-proposing matchings. `gale-wasm` ports the `docs/sim/prototype` generator (synthetic applicants, real schools embedded from `data/nyc/schools.csv`), runs the real `gale-engine` on it, and exports `simulate(params)` through `wasm-bindgen`; it depends only on `gale-engine`, because `gale-store`'s bundled SQLite does not build for `wasm32`. Its fixed-seed numbers live in `crates/gale-wasm/tests/fixed_seed.json`, checked natively by `make test` and in wasm by `make site-check`. `gale_sim::estimate` recovers preferences from revealed choices: a conditional logit (McFadden) with an outside option over in-memory `ChoiceSituation`s (exploded logit for multi-seat school hires), fitted by a reusable Newton–Raphson (`maximize` over any `Objective`) into an `Estimate` (`beta_hat`, `Sigma_hat`, clustered covariance, log-likelihood, convergence, choice-set definition, feature names and hash). Its test fixture `crates/gale-sim/tests/fixtures/ref_logit.json` comes from statsmodels via `make ref-fixtures` (uv; never run by `make test`). `gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-seed` generates deterministic mock worlds: schools sampled from the skeleton (with coordinates, enrolment and Economic Need Index), vacancies weighted toward SWD, bilingual and STEM, applicants drawn from `data/seed/dist.toml`, and template statements. One ChaCha8 stream per purpose seeded from `(seed, name)`, sequential ids, sorted output and dates from `--asof` make the output byte-identical per seed; a committed hash test guards it. It also writes `truth.json`, the planted utility coefficients, whose feature names are defined in `gale_seed::features`. A `World` lists only each teacher's candidate schools (sparse pairs), so NYC-sized markets fit. `MonteCarlo::run`/`compare` repeat this over seeded draws with Gumbel taste noise (`World::taste_noise`) keyed by `(draw seed, i, j, side)`, so noise does not depend on list order and a baseline and a what-if share it; draws run on `rayon` and are reduced in draw order, so any `jobs` gives byte-identical results; a blocking pair in either DA matching fails the run; results are `MetricsSummary` (mean, 95% interval) plus per-draw deltas, keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, engine version). See `docs/sim/README.md`. Migration 0002 adds the simulation tables `sim_policy`, `sim_run`, `sim_result` and `sim_draw` to the same `gale.db`, so runs join against the graph by `as_of`/`as_of_revision`; the store keeps them opaque (policy TOML and run params as text, draw assignments as a BLOB) behind the `SimPolicy` (de-duplicated by SHA-256), `SimRun`, `SimResult` and `SimDraw` models, with `CHECK`s on run `kind` and `matching`.
 
 ## CLI
 
@@ -48,6 +56,7 @@ docs/              # Contributor/agent documentation
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
 - `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
 - `gale similar <node> [--kind vacancy] [-k 10]` — find similar nodes by semantic embeddings and shared typed graph neighbors
+- `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` — write a deterministic mock NYC hiring world (`applicants.jsonl`, `schools.jsonl`, `vacancies.jsonl`, `truth.json`, `manifest.json`)
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation

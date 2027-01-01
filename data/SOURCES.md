@@ -13,7 +13,7 @@ Run `make refresh-data` (`scripts/refresh-data.py`) to re-fetch and rebuild them
 
 - **Rows:** 1860
 - **Retrieved:** 2027-01-01
-- **SHA-256:** `1a3ab15fad23ecf7b5b92653936715c0de0fc7f537002ea2af376a6137241f38`
+- **SHA-256:** `c5f635b12ac233e60edf99c9c88dba783ae5ea720e005c9bad9b755d74804ea9`
 - **Sources:**
   - NYC Open Data — *2019 - 2020 School Point Locations* (`a3nt-yts4`):
     `https://data.cityofnewyork.us/resource/a3nt-yts4.csv?$limit=50000`
@@ -30,7 +30,11 @@ Run `make refresh-data` (`scripts/refresh-data.py`) to re-fetch and rebuild them
   (`1=M, 2=X, 3=K, 4=Q, 5=R`), falling back to the DBN's third character for
   out-of-city District 75 sites (`75Q256`). `band` (`elementary`, `middle`,
   `high`, `k8`, `6-12`, `k12`) is derived from which `grade_*` enrollment
-  columns are nonzero.
+  columns are nonzero. `lat`/`lon` come from the point geometry (`the_geom`);
+  a school whose point falls outside the five boroughs takes the centroid of
+  its district's other schools. `enrolment` is `total_enrollment` and
+  `need_index` is the Economic Need Index as a 0–1 fraction (`Above 95%` is
+  `0.950`).
 
 ## `data/nysed/titles.csv`
 

@@ -54,39 +54,46 @@ pub struct IngestReport {
     pub unchanged: usize,
 }
 
-/// One record decoded from a JSONL line.
-#[derive(Debug, Clone, Deserialize)]
+/// One JSONL ingest line: a node, an edge, or a scalar attribute.
+///
+/// Deserialized by [`ingest_reader`]; serialized by generators (such as
+/// `gale-seed`) that write ingest files, so both sides share one shape.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-enum IngestRecord {
+pub enum IngestRecord {
     Node {
         kind: String,
         external_id: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
     Edge {
         src: String,
         rel: String,
         dst: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Value>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         weight: Option<f64>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         source: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_false")]
         unset: bool,
     },
     Attr {
         node: String,
         key: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Value>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         source: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_false")]
         unset: bool,
     },
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// Optional domain schema validator invoked on every JSONL record during ingest.

@@ -1,0 +1,488 @@
+# Distributions for `gale seed world` (crates/gale-seed).
+#
+# Every number here is a placeholder to tune. Weights are relative (they need
+# not sum to 100) but are written as percentages where the issue gave shares.
+# Changing this file changes the generated world, and its SHA-256 is recorded
+# in manifest.json.
+
+version = 1
+
+# ---------------------------------------------------------------------------
+# Applicants
+# ---------------------------------------------------------------------------
+
+# Share of applicants by the area of their primary NYSED certificate.
+[applicant.cert_area]
+childhood = 30
+ela = 10
+math = 8
+swd = 14
+science = 6
+tesol = 7
+social_studies = 7
+other = 18
+
+# Certificate type. "Other" is split between transitional and internship.
+[applicant.cert_type]
+initial = 35
+professional = 55
+transitional = 6
+internship = 4
+
+[applicant.certs]
+# Percent of Initial certificates that expired before --asof.
+initial_expired_pct = 6
+# Percent of applicants who also hold a second certificate (any area).
+second_cert_pct = 15
+
+# Hiring pathway. new_hire = external candidate; current_doe = appointed DOE
+# teacher with a principal release (administrative transfer); excessed_atr =
+# excessed / Absent Teacher Reserve; omt_seeking = appointed DOE teacher in the
+# Open Market Transfer window (no principal release).
+[applicant.status]
+new_hire = 55
+current_doe = 30
+excessed_atr = 6
+omt_seeking = 9
+
+[applicant.clearance]
+cleared = 94
+pending = 5
+not_started = 1
+
+# Seniority of non-new applicants in whole years: exponential with this
+# median, at least 1, capped at max_years. New hires have 0.
+[applicant.seniority]
+median_years = 6.0
+max_years = 30
+# Seniority at which a DOE teacher is tenured.
+tenure_years = 4
+
+# Language other than English. The rest speak English only.
+[applicant.language]
+es = 12
+zh = 4
+
+[applicant.bilingual]
+# Percent of applicants with a language who hold the Bilingual Education
+# Extension (7093) in it. Applicants without a language never hold it.
+extension_pct = 35
+
+[applicant.home]
+# Home district is drawn by picking a school uniformly among those in these
+# districts (so districts are weighted by their number of schools), then
+# jittering its location by up to this many degrees.
+districts = [1, 32]
+jitter_deg = 0.015
+
+# Certificates each area draws from, with relative weights. `license` is the
+# NYC DOE license area the certificate leads to (the applicant's
+# holds_license edge); `levels` are the school levels it teaches.
+[[certificate]]
+area = "childhood"
+code = "3014"
+license = "childhood_1_6"
+levels = ["elementary"]
+weight = 1
+
+[[certificate]]
+area = "ela"
+code = "5013"
+license = "ela_7_12"
+levels = ["high"]
+weight = 3
+
+[[certificate]]
+area = "ela"
+code = "4012"
+license = "ela_5_9"
+levels = ["middle"]
+weight = 2
+
+[[certificate]]
+area = "math"
+code = "5130"
+license = "math_7_12"
+levels = ["high"]
+weight = 3
+
+[[certificate]]
+area = "math"
+code = "4013"
+license = "math_5_9"
+levels = ["middle"]
+weight = 2
+
+[[certificate]]
+area = "science"
+code = "5010"
+license = "biology_7_12"
+levels = ["high"]
+weight = 3
+
+[[certificate]]
+area = "science"
+code = "5030"
+license = "chemistry_7_12"
+levels = ["high"]
+weight = 1
+
+[[certificate]]
+area = "science"
+code = "5070"
+license = "earth_science_7_12"
+levels = ["high"]
+weight = 1
+
+[[certificate]]
+area = "science"
+code = "5050"
+license = "physics_7_12"
+levels = ["high"]
+weight = 1
+
+[[certificate]]
+area = "science"
+code = "4014"
+license = "general_science_5_9"
+levels = ["middle"]
+weight = 2
+
+[[certificate]]
+area = "swd"
+code = "9014"
+license = "swd_1_6"
+levels = ["elementary"]
+weight = 4
+
+[[certificate]]
+area = "swd"
+code = "0086"
+license = "swd_7_12"
+levels = ["high"]
+weight = 3
+
+[[certificate]]
+area = "swd"
+code = "0254"
+license = "swd_all"
+levels = ["elementary", "middle", "high"]
+weight = 2
+
+[[certificate]]
+area = "tesol"
+code = "7080"
+license = "esol"
+levels = ["elementary", "middle", "high"]
+weight = 1
+
+[[certificate]]
+area = "social_studies"
+code = "5110"
+license = "social_studies_7_12"
+levels = ["high"]
+weight = 3
+
+[[certificate]]
+area = "social_studies"
+code = "4018"
+license = "social_studies_5_9"
+levels = ["middle"]
+weight = 2
+
+[[certificate]]
+area = "other"
+code = "6160"
+license = "physical_education"
+levels = ["elementary", "middle", "high"]
+weight = 4
+
+[[certificate]]
+area = "other"
+code = "6013"
+license = "visual_arts"
+levels = ["elementary", "middle", "high"]
+weight = 3
+
+[[certificate]]
+area = "other"
+code = "6150"
+license = "music"
+levels = ["elementary", "middle", "high"]
+weight = 3
+
+[[certificate]]
+area = "other"
+code = "5150"
+license = "spanish_7_12"
+levels = ["high"]
+weight = 2
+
+[[certificate]]
+area = "other"
+code = "0236"
+license = "computer_science"
+levels = ["middle", "high"]
+weight = 1
+
+[[certificate]]
+area = "other"
+code = "6121"
+license = "health_education"
+levels = ["middle", "high"]
+weight = 1
+
+# ---------------------------------------------------------------------------
+# Schools and vacancies
+# ---------------------------------------------------------------------------
+
+[schools]
+# Districts never sampled (84 = charter sector, which hires outside the DOE).
+exclude_districts = [84]
+# Without --schools, one school per this many applicants (at least min).
+applicants_per_school = 6
+min = 3
+# A school is hard to staff when its Economic Need Index is at least this.
+hard_to_staff_need_index = 0.85
+
+# Grade span each school level hires for. Kindergarten is left out because
+# Childhood 1-6 (3014) does not cover it.
+[levels]
+elementary = "1-5"
+middle = "6-8"
+high = "9-12"
+
+[vacancies]
+# Seats drawn until total seats reach this many per applicant.
+seats_per_applicant = 0.8
+# Percent of core-content vacancies (childhood, ela, math, science,
+# social_studies) that are ICT classes. An ICT class posts two vacancies at
+# the school: the content co-teacher (content certificate) and the SWD
+# co-teacher (SWD certificate), both with setting `ict`.
+ict_pct = 25
+# Percent of vacancies in a bilingual-eligible area that are bilingual seats.
+bilingual_pct = 14
+bilingual_areas = ["childhood", "ela", "math", "science", "social_studies", "swd"]
+posting_opens_days_before = 30
+posting_closes_days_after = 60
+# Relative weight of a vacancy having 1 seat, 2 seats, ...
+seats = [80, 20]
+
+# Demand by area: weighted toward SWD, bilingual and STEM so that demand
+# exceeds supply there (ICT classes add SWD seats on top).
+[vacancies.area]
+childhood = 17
+ela = 8
+math = 16
+swd = 17
+science = 13
+tesol = 7
+social_studies = 6
+other = 16
+
+[vacancies.bilingual_language]
+es = 75
+zh = 25
+
+# The license area, subject and level of each vacancy an area can post.
+[[vacancy]]
+area = "childhood"
+license = "childhood_1_6"
+subject = "common_branch"
+level = "elementary"
+weight = 1
+
+[[vacancy]]
+area = "ela"
+license = "ela_5_9"
+subject = "ela"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "ela"
+license = "ela_7_12"
+subject = "ela"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "math"
+license = "math_5_9"
+subject = "math"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "math"
+license = "math_7_12"
+subject = "math"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "science"
+license = "general_science_5_9"
+subject = "general_science"
+level = "middle"
+weight = 2
+
+[[vacancy]]
+area = "science"
+license = "biology_7_12"
+subject = "biology"
+level = "high"
+weight = 2
+
+[[vacancy]]
+area = "science"
+license = "chemistry_7_12"
+subject = "chemistry"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "science"
+license = "earth_science_7_12"
+subject = "earth_science"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "science"
+license = "physics_7_12"
+subject = "physics"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "swd"
+license = "swd_1_6"
+subject = "special_education"
+level = "elementary"
+weight = 2
+
+[[vacancy]]
+area = "swd"
+license = "swd_5_9"
+subject = "special_education"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "swd"
+license = "swd_7_12"
+subject = "special_education"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "tesol"
+license = "esol"
+subject = "esol"
+level = "elementary"
+weight = 1
+
+[[vacancy]]
+area = "tesol"
+license = "esol"
+subject = "esol"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "tesol"
+license = "esol"
+subject = "esol"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "social_studies"
+license = "social_studies_5_9"
+subject = "social_studies"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "social_studies"
+license = "social_studies_7_12"
+subject = "social_studies"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "other"
+license = "physical_education"
+subject = "physical_education"
+level = "elementary"
+weight = 2
+
+[[vacancy]]
+area = "other"
+license = "physical_education"
+subject = "physical_education"
+level = "high"
+weight = 2
+
+[[vacancy]]
+area = "other"
+license = "visual_arts"
+subject = "arts"
+level = "elementary"
+weight = 1
+
+[[vacancy]]
+area = "other"
+license = "music"
+subject = "arts"
+level = "middle"
+weight = 1
+
+[[vacancy]]
+area = "other"
+license = "spanish_7_12"
+subject = "world_language"
+level = "high"
+weight = 1
+
+[[vacancy]]
+area = "other"
+license = "computer_science"
+subject = "computer_science"
+level = "high"
+weight = 1
+
+# SWD co-teacher vacancy posted with each ICT class, by level.
+[ict_partner]
+elementary = "swd_1_6"
+middle = "swd_5_9"
+high = "swd_7_12"
+
+# ---------------------------------------------------------------------------
+# Planted utilities (copied into truth.json)
+# ---------------------------------------------------------------------------
+#
+# u_ij (teacher i for the school j of a vacancy) and v_ji (school j for
+# teacher i) are linear in the features below, plus i.i.d. noise. Feature
+# definitions live in crates/gale-seed/src/features.rs.
+
+[truth]
+outside_option = 0.0
+noise = "gumbel"
+scale = 1.0
+
+[truth.teacher]
+distance_km = -0.15
+same_borough = 0.5
+band_match = 1.0
+hts = -0.6
+enrolment = 0.2
+need_index = -0.8
+incumbent = 1.5
+
+[truth.school]
+experience_years = 0.08
+excessed = 1.0
+bilingual_ext = 0.7
+cert_match = 1.2

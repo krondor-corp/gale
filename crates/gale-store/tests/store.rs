@@ -10,8 +10,8 @@ use serde_json::json;
 
 use gale_store::{
     ingest_reader, Attr, AttrKey, Database, Direction, Edge, ExternalId, GraphChanges,
-    GraphSnapshot, IngestOptions, Node, NodeKind, NodeView, Relation, Revision, RevisionRecord,
-    StoreError, TraitWriteOutcome, WriteBatch,
+    GraphSnapshot, IngestOptions, IngestRecord, Node, NodeKind, NodeView, Relation, Revision,
+    RevisionRecord, StoreError, TraitWriteOutcome, WriteBatch,
 };
 
 fn ts(hour: u32) -> DateTime<Utc> {
@@ -563,4 +563,53 @@ fn ingest_validator_hook_enforces_domain_rules_and_rolls_back_atomically() {
     assert_eq!(report.nodes_created, 2);
     assert_eq!(report.edges_created, 1);
     assert_eq!(report.attrs_created, 1);
+}
+
+#[test]
+fn records_a_generator_serializes_are_the_lines_ingest_reads() {
+    // A generator writes Alice, P.S. 11 and Alice's preference as records.
+    let records = [
+        IngestRecord::Node {
+            kind: "applicant".into(),
+            external_id: "alice".into(),
+            label: Some("Alice Rivera".into()),
+        },
+        IngestRecord::Node {
+            kind: "employer".into(),
+            external_id: "ps-11".into(),
+            label: None,
+        },
+        IngestRecord::Edge {
+            src: "alice".into(),
+            rel: "prefers".into(),
+            dst: "ps-11".into(),
+            value: None,
+            weight: Some(0.9),
+            source: Some("portal".into()),
+            unset: false,
+        },
+    ];
+    let jsonl: String = records
+        .iter()
+        .map(|r| serde_json::to_string(r).unwrap() + "\n")
+        .collect();
+
+    // Optional fields that are unset are left out, in the documented shape.
+    let lines: Vec<&str> = jsonl.lines().collect();
+    assert_eq!(
+        lines[1],
+        r#"{"type":"node","kind":"employer","external_id":"ps-11"}"#
+    );
+    assert!(!lines[2].contains("unset") && !lines[2].contains("value"));
+
+    // Ingest reads them back.
+    let mut db = Database::open_in_memory().unwrap();
+    let report = ingest_reader(
+        &mut db,
+        Cursor::new(jsonl),
+        &IngestOptions::new("test", ts(9)),
+    )
+    .unwrap();
+    assert_eq!(report.nodes_created, 2);
+    assert_eq!(report.edges_created, 1);
 }

@@ -105,7 +105,8 @@ fn validate_attr_value(kind: DoeNodeKind, key: DoeAttrKey, value: &Value) -> Res
         DoeAttrKey::YearsExperience
         | DoeAttrKey::SeniorityYears
         | DoeAttrKey::MaxCommuteMinutes
-        | DoeAttrKey::Seats => {
+        | DoeAttrKey::Seats
+        | DoeAttrKey::Enrolment => {
             if value.as_u64().is_some() {
                 Ok(())
             } else {
@@ -144,7 +145,7 @@ fn validate_attr_value(kind: DoeNodeKind, key: DoeAttrKey, value: &Value) -> Res
                 .map(|_| ())
                 .map_err(|e| format!("DOE schema: {e}"))
         }
-        DoeAttrKey::District | DoeAttrKey::Number => {
+        DoeAttrKey::District | DoeAttrKey::Number | DoeAttrKey::HomeDistrict => {
             let raw = value
                 .as_u64()
                 .and_then(|n| u8::try_from(n).ok())
@@ -155,7 +156,12 @@ fn validate_attr_value(kind: DoeNodeKind, key: DoeAttrKey, value: &Value) -> Res
                 .map(|_| ())
                 .map_err(|e| format!("DOE schema: {e}"))
         }
-        DoeAttrKey::Borough => require_parsed::<Borough>(value, "borough"),
+        DoeAttrKey::Borough | DoeAttrKey::HomeBorough => {
+            require_parsed::<Borough>(value, "borough")
+        }
+        DoeAttrKey::NeedIndex => require_number_in(value, "need_index", 0.0, 1.0),
+        DoeAttrKey::Lat => require_number_in(value, "lat", -90.0, 90.0),
+        DoeAttrKey::Lon => require_number_in(value, "lon", -180.0, 180.0),
         DoeAttrKey::GradeBand => require_parsed::<SchoolBand>(value, "grade_band"),
         DoeAttrKey::SchoolType => require_parsed::<SchoolType>(value, "school_type"),
         DoeAttrKey::ShortageAreas => {
@@ -179,7 +185,11 @@ fn validate_attr_value(kind: DoeNodeKind, key: DoeAttrKey, value: &Value) -> Res
                 .map_err(|e| format!("DOE schema: {e}"))
         }
         DoeAttrKey::BilingualLanguage => require_parsed::<Language>(value, "bilingual_language"),
-        DoeAttrKey::Description | DoeAttrKey::IsoCode => {
+        DoeAttrKey::Description
+        | DoeAttrKey::IsoCode
+        | DoeAttrKey::ApplicantStatement
+        | DoeAttrKey::SchoolNeed
+        | DoeAttrKey::VacancyDescription => {
             if value.as_str().is_some_and(|s| !s.trim().is_empty()) {
                 Ok(())
             } else {
@@ -221,6 +231,15 @@ where
     s.parse::<T>()
         .map(|_| ())
         .map_err(|bad| format!("DOE schema: invalid value `{bad}` for `{field}`"))
+}
+
+fn require_number_in(value: &Value, field: &str, min: f64, max: f64) -> Result<(), String> {
+    match value.as_f64() {
+        Some(n) if (min..=max).contains(&n) => Ok(()),
+        _ => Err(format!(
+            "DOE schema: `{field}` must be a number in {min}..={max}"
+        )),
+    }
 }
 
 fn require_date(value: &Value) -> Result<(), String> {
@@ -283,6 +302,47 @@ mod tests {
         assert_eq!(report.nodes_created, 9);
         assert_eq!(report.edges_created, 8);
         assert_eq!(report.attrs_created, 6);
+    }
+
+    #[test]
+    fn seeded_text_traits_and_location_features_pass_the_doe_schema() {
+        let (mut db, _dir) = temp_db();
+        // Alice lives in District 10 and writes a statement; P.S. 11 states its
+        // need and where it is; its math vacancy carries a description.
+        let feed = r#"
+{"type": "node", "kind": "applicant", "external_id": "alice"}
+{"type": "node", "kind": "school", "external_id": "02M011"}
+{"type": "node", "kind": "vacancy", "external_id": "vac-02m011-math"}
+{"type": "attr", "node": "alice", "key": "applicant_statement", "value": "I teach algebra through puzzles."}
+{"type": "attr", "node": "alice", "key": "home_district", "value": 10}
+{"type": "attr", "node": "alice", "key": "home_borough", "value": "X"}
+{"type": "attr", "node": "alice", "key": "lat", "value": 40.87}
+{"type": "attr", "node": "alice", "key": "lon", "value": -73.89}
+{"type": "attr", "node": "02M011", "key": "school_need", "value": "We need a math teacher."}
+{"type": "attr", "node": "02M011", "key": "enrolment", "value": 612}
+{"type": "attr", "node": "02M011", "key": "need_index", "value": 0.42}
+{"type": "attr", "node": "vac-02m011-math", "key": "vacancy_description", "value": "Grade 7 math."}
+"#;
+        let opts = IngestOptions::new("doe-test", Utc::now());
+        let report =
+            ingest_reader_with_validator(&mut db, feed.as_bytes(), &opts, &DoeSchema).unwrap();
+        assert_eq!(report.attrs_created, 9);
+
+        // A need index above 1 and a school with a home district are both rejected.
+        let bad_need = r#"
+{"type": "node", "kind": "school", "external_id": "02M012"}
+{"type": "attr", "node": "02M012", "key": "need_index", "value": 1.4}
+"#;
+        let err = ingest_reader_with_validator(&mut db, bad_need.as_bytes(), &opts, &DoeSchema)
+            .unwrap_err();
+        assert!(matches!(err, StoreError::IngestLine { line: 3, .. }));
+
+        let home_on_school =
+            r#"{"type": "attr", "node": "02M011", "key": "home_district", "value": 2}"#;
+        let err =
+            ingest_reader_with_validator(&mut db, home_on_school.as_bytes(), &opts, &DoeSchema)
+                .unwrap_err();
+        assert!(matches!(err, StoreError::IngestLine { line: 1, .. }));
     }
 
     #[test]

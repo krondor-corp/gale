@@ -4,8 +4,11 @@ members = [
     "crates/gale-cli",
     "crates/gale-doe",
     "crates/gale-engine",
+    "crates/gale-seed",
     "crates/gale-semantic",
+    "crates/gale-sim",
     "crates/gale-store",
+    "crates/gale-wasm",
 ]
 
 [workspace.package]
@@ -37,6 +40,20 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 sqlite-vec = "0.1.9"
 fastembed = { version = "8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"] }
 
+# WebAssembly (gale-wasm, wasm32 only)
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+# Simulation (gale-sim): parallel Monte Carlo, linear algebra, seeded RNG
+rayon = "1.12"
+nalgebra = "0.35"
+rand = { version = "0.10", default-features = false, features = ["alloc"] }
+# No default features: no OS RNG (`getrandom`); seeds are always passed in.
+rand_chacha = { version = "0.10", default-features = false }
+# Seeded mock worlds (gale-seed pins its own rand_chacha 0.9 to keep its committed hashes); sha2 also de-duplicates sim policies in gale-store
+sha2 = "0.10"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+
 # Utility
 thiserror = "1.0"
 dirs = "5.0"
@@ -57,6 +74,11 @@ todo = "deny"
 [profile.dev]
 opt-level = 0
 debug = true
+
+# gale-sim's estimators fit Monte Carlo replications in its tests (hundreds
+# of 10,000-event fits); unoptimised, they take a minute instead of seconds.
+[profile.dev.package.gale-sim]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,21 @@
+{
+  "params": {
+    "applicants": 1000,
+    "seed": 7
+  },
+  "summary": {
+    "applicants": 1000,
+    "schools": 267,
+    "vacancies": 540,
+    "total_seats": 800,
+    "filled_seats": 604,
+    "unmatched_applicants": 396,
+    "eligible_for_nothing": 166,
+    "fill_rate": 0.755,
+    "rounds": 46,
+    "proposals": 7371,
+    "blocking_pairs": 0,
+    "proposer_diff_count": 0,
+    "proposer": "applicants"
+  }
+}

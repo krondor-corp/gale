@@ -3,3 +3,4 @@ target/
 !.env.example
 docs/sim/prototype/target/
 __pycache__/
+site/dist/
