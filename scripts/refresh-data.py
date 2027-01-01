@@ -7,6 +7,9 @@ committed CSVs under `data/` via `include_str!`.
 Outputs:
   - data/nyc/schools.csv   (dbn,name,district,borough,band)
   - data/nysed/titles.csv  (code,title,grade_span,area)
+  - data/nysed/staff_nyc.csv, turnover_trend.csv, dbn_crosswalk.csv
+                           (NYSED staffing/turnover; see nysed_staff.py,
+                            needs `mdb-export` from mdbtools)
   - data/SOURCES.md        (URLs, retrieval date, SHA-256 checksums, terms)
 """
 
@@ -25,10 +28,15 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
+import nysed_staff
+
 ROOT = Path(__file__).resolve().parent.parent
 SCHOOLS_CSV = ROOT / "data" / "nyc" / "schools.csv"
 TITLES_CSV = ROOT / "data" / "nysed" / "titles.csv"
 SOURCES_MD = ROOT / "data" / "SOURCES.md"
+STAFF_CSV = ROOT / "data" / "nysed" / "staff_nyc.csv"
+TREND_CSV = ROOT / "data" / "nysed" / "turnover_trend.csv"
+CROSSWALK_CSV = ROOT / "data" / "nysed" / "dbn_crosswalk.csv"
 
 USER_AGENT = "gale-refresh-data/0.1 (+https://github.com/krondor-corp/gale)"
 
@@ -457,6 +465,7 @@ def write_sources_md(
     schools_count: int,
     titles_sha: str,
     titles_count: int,
+    nysed_section: str,
 ) -> None:
     content = f"""# Vendored Data Sources
 
@@ -515,7 +524,8 @@ Run `make refresh-data` (`scripts/refresh-data.py`) to re-fetch and rebuild them
   `birth-6`, `1-6`, `5-6`, `5-9`, `5-12`, `7-9`, `7-12`) and classified into
   `area` (`childhood`, `ela`, `math`, `science`, `social_studies`, `swd`,
   `tesol`, `bilingual_ext`, `arts`, `pe`, `cte`, `other`).
-"""
+
+{nysed_section}"""
     SOURCES_MD.write_text(content, encoding="utf-8")
 
 
@@ -544,12 +554,67 @@ def main() -> None:
         file=sys.stderr,
     )
 
+    staffing = nysed_staff.build(
+        fetch_bytes,
+        [(row[0], row[1]) for row in schools],
+        lambda msg: print(msg, file=sys.stderr),
+    )
+    csv_hashes = {
+        "staff": write_csv(
+            STAFF_CSV,
+            [
+                "beds_cd",
+                "institution_id",
+                "name",
+                "kind",
+                "year",
+                "num_teach",
+                "per_teach_attend",
+                "per_turn_all",
+                "per_turn_five_yrs",
+                "per_teach_inexp",
+                "per_out_cert",
+            ],
+            staffing.staff_rows,
+        ),
+        "trend": write_csv(
+            TREND_CSV,
+            [
+                "year",
+                "beds_cd",
+                "name",
+                "num_teach",
+                "per_teach_attend",
+                "per_turn_all",
+                "per_turn_five_yrs",
+            ],
+            staffing.trend_rows,
+        ),
+        "crosswalk": write_csv(
+            CROSSWALK_CSV,
+            [
+                "dbn",
+                "beds_cd",
+                "institution_id",
+                "status",
+                "nysed_name",
+                "name_similarity",
+            ],
+            staffing.crosswalk_rows,
+        ),
+    }
+    for path in (STAFF_CSV, TREND_CSV, CROSSWALK_CSV):
+        print(f"Wrote {path.relative_to(ROOT)}", file=sys.stderr)
+
     write_sources_md(
         retrieved_date=retrieved_date,
         schools_sha=schools_sha,
         schools_count=len(schools),
         titles_sha=titles_sha,
         titles_count=len(titles),
+        nysed_section=nysed_staff.sources_section(
+            staffing, retrieved_date, csv_hashes
+        ),
     )
     print(f"Wrote {SOURCES_MD.relative_to(ROOT)}", file=sys.stderr)
 
