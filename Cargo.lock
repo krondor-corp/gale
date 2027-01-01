@@ -936,6 +936,7 @@ dependencies = [
 name = "gale-sim"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "gale-engine",
  "rand_chacha 0.10.1",
  "rayon",
