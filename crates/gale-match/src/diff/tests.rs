@@ -1,6 +1,8 @@
 //! Diffing runs on the Brooklyn fixture: between run 1 and run 2, excessed
 //! Bob moves to Brooklyn, takes P.S. 11's math seat, and Alice moves to P.S. 42.
 
+use std::collections::{BTreeSet, HashMap};
+
 use gale_engine::Proposer;
 use gale_semantic::{HashEmbedder, SemanticStore};
 
@@ -114,4 +116,52 @@ fn a_vacancy_closing_is_a_cause_for_whoever_held_it() {
     assert_eq!(dan.causes.len(), 1);
     assert_eq!(dan.causes[0].link, CauseLink::OldVacancy);
     assert_eq!(d.changes[dan.causes[0].change].trait_name, "seats");
+}
+
+#[test]
+fn a_move_two_displacements_away_is_traced_along_the_chain() {
+    // Dan changed (change 0) and took Bob's seat; Bob took Alice's. Alice's
+    // only rival is Bob, who changed nothing himself.
+    let mv = |a: &str, causes: Vec<Cause>| Move {
+        applicant: id(a),
+        kind: MoveKind::Moved,
+        from: None,
+        to: None,
+        causes,
+    };
+    let own = Cause {
+        change: 0,
+        link: CauseLink::Own,
+    };
+    let mut moves = vec![
+        mv("app:alice", vec![]),
+        mv("app:bob", vec![]),
+        mv("app:dan", vec![own]),
+    ];
+    let rivals_of = HashMap::from([
+        (id("app:alice"), BTreeSet::from([id("app:bob")])),
+        (id("app:bob"), BTreeSet::from([id("app:dan")])),
+        (id("app:dan"), BTreeSet::new()),
+    ]);
+    let dan = id("app:dan");
+    let by_node = HashMap::from([(&dan, vec![0])]);
+
+    add_rival_causes(&mut moves, &rivals_of, &by_node);
+
+    // Bob: Dan is his direct rival. Alice: through Bob to Dan.
+    assert_eq!(
+        moves[1].causes[0].link,
+        CauseLink::Rival {
+            applicant: id("app:dan")
+        }
+    );
+    assert_eq!(
+        moves[0].causes,
+        [Cause {
+            change: 0,
+            link: CauseLink::Chain {
+                via: vec![id("app:bob"), id("app:dan")]
+            }
+        }]
+    );
 }

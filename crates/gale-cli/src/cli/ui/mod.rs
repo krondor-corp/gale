@@ -6,6 +6,7 @@
 //! - [`colors`] — semantic text colorers (`ident`, `dim`).
 //! - [`output`] — key/value lines and the cause-chain error
 //!   formatter.
+//! - [`stream`] — the [`Emitter`] long-running ops stream items through.
 //!
 //! Everything is re-exported flat, so call sites keep `ui::dim(...)`.
 //! All color goes through `owo_colors`' stream-aware guard (honours
@@ -16,9 +17,11 @@ use std::sync::OnceLock;
 
 pub mod colors;
 pub mod output;
+pub mod stream;
 
 pub use colors::*;
 pub use output::*;
+pub use stream::Emitter;
 
 // ── Plain mode ─────────────────────────────────────────────────────
 

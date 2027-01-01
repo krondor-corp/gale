@@ -38,7 +38,8 @@ fn alice_asks_for_help_and_sees_every_command() {
     assert!(out.status.success());
     let help = stdout(&out);
     for needle in [
-        "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "--plain",
+        "version", "db", "ingest", "trait", "graph", "embed", "similar", "seed", "match", "runs",
+        "explain", "diff", "watch", "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -687,4 +688,283 @@ fn alice_ingests_a_doe_feed_with_schema_doe_and_invalid_vocabulary_is_rejected()
     // Rollback verified: `bob` was not inserted.
     let out = gale(home.path(), &["graph", "show", "bob"]);
     assert!(!out.status.success());
+}
+
+// --- The walkthrough: seed → ingest → embed → match → change → diff/watch ---
+
+/// Run `gale --plain <args>` and parse its JSON.
+fn plain(home: &Path, args: &[&str]) -> serde_json::Value {
+    let mut all = vec!["--plain"];
+    all.extend_from_slice(args);
+    parse_json(&gale(home, &all))
+}
+
+/// Check stability from the stored lists alone: no applicant and vacancy
+/// that list each other both prefer each other to what they got.
+fn assert_stored_matching_is_stable(home: &Path, run: &str) {
+    let shown = plain(home, &["runs", "show", run]);
+    let got: std::collections::HashMap<String, Option<String>> = shown["applicants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            (
+                a["applicant"].as_str().unwrap().to_string(),
+                a["vacancy"].as_str().map(str::to_string),
+            )
+        })
+        .collect();
+    let list = |id: &str| -> Vec<String> {
+        plain(home, &["explain", run, id])["list"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["candidate"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let vacancy_lists: std::collections::HashMap<String, (Vec<String>, u64)> = shown["vacancies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| {
+            let id = v["vacancy"].as_str().unwrap();
+            (id.to_string(), (list(id), v["seats"].as_u64().unwrap()))
+        })
+        .collect();
+
+    for (applicant, assigned) in &got {
+        let own = list(applicant);
+        // Individual rationality: a match is on both lists.
+        if let Some(v) = assigned {
+            assert!(own.contains(v), "{applicant} got {v}, not on its list");
+            assert!(vacancy_lists[v].0.contains(applicant));
+        }
+        // Every vacancy it prefers to its match must not want it more.
+        let better = own.iter().take_while(|v| Some(*v) != assigned.as_ref());
+        for v in better {
+            let (vlist, seats) = &vacancy_lists[v];
+            let Some(my_rank) = vlist.iter().position(|a| a == applicant) else {
+                continue;
+            };
+            let holders: Vec<usize> = got
+                .iter()
+                .filter(|(_, held)| held.as_deref() == Some(v.as_str()))
+                .map(|(a, _)| vlist.iter().position(|x| x == a).unwrap())
+                .collect();
+            let full = holders.len() as u64 >= *seats;
+            assert!(
+                full && holders.iter().all(|&r| r < my_rank),
+                "{applicant} and {v} block run {run}"
+            );
+        }
+    }
+}
+
+#[test]
+fn alice_walks_through_seed_ingest_embed_match_change_and_diff_on_fifty_applicants() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    let world = h.join("world");
+    let world_s = world.to_str().unwrap();
+
+    // Seed a 50-applicant world, ingest it as of June 1, and embed.
+    let out = gale(
+        h,
+        &[
+            "seed",
+            "world",
+            "--seed",
+            "42",
+            "--applicants",
+            "50",
+            "--out",
+            world_s,
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(gale(h, &["db", "init"]).status.success());
+    for file in ["schools.jsonl", "vacancies.jsonl", "applicants.jsonl"] {
+        let path = world.join(file);
+        let out = gale(
+            h,
+            &[
+                "ingest",
+                path.to_str().unwrap(),
+                "--schema",
+                "doe",
+                "--at",
+                "2026-06-01T09:00:00Z",
+            ],
+        );
+        assert!(out.status.success(), "{}", stderr(&out));
+    }
+    assert!(gale(h, &["embed"]).status.success());
+
+    // Match: stored, pinned to revision 3, stable, and every applicant accounted for.
+    let first = plain(h, &["match"]);
+    let run = &first["run"];
+    assert_eq!(run["id"], 1);
+    assert_eq!(run["pin"]["revision"], 3);
+    assert_eq!(run["proposer"], "applicants");
+    assert_eq!(run["stability"]["stable"], true);
+    assert_eq!(run["policy_name"], "doe-default");
+    assert_eq!(first["issues"].as_array().unwrap().len(), 0);
+    let s = &run["summary"];
+    assert_eq!(s["applicants"], 50);
+    let matched = s["matched"].as_u64().unwrap();
+    let nothing = s["eligible_for_nothing"].as_array().unwrap().len() as u64;
+    let lost = s["lost_out"].as_array().unwrap().len() as u64;
+    assert!(matched > 0);
+    assert_eq!(matched + nothing + lost, 50);
+    assert!(s["mean_applicant_rank"].as_f64().unwrap() >= 1.0);
+    assert_stored_matching_is_stable(h, "1");
+
+    // The pretty form names the headline numbers.
+    let text = stdout(&gale(h, &["runs", "show", "1"]));
+    for needle in [
+        "stable",
+        "matched",
+        "eligible for nothing",
+        "lost out",
+        "unfilled seats",
+        "mean rank",
+    ] {
+        assert!(text.contains(needle), "missing {needle}:\n{text}");
+    }
+
+    // Explain someone who matched: their list, and their last proposal held.
+    let shown = plain(h, &["runs", "show", "1"]);
+    let winner = shown["applicants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["vacancy"].is_string())
+        .unwrap();
+    let id = winner["applicant"].as_str().unwrap();
+    let why = plain(h, &["explain", "1", id]);
+    assert_eq!(why["side"], "applicant");
+    assert_eq!(why["matched"][0], winner["vacancy"]);
+    let last = why["proposals"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last["outcome"], "held");
+    assert_eq!(last["to"], winner["vacancy"]);
+    assert!(why["list"][0]["parts"].is_object());
+
+    // Watch in the background while the graph changes: the winner's
+    // fingerprint clearance lapses on June 2.
+    let watcher = std::process::Command::new(env!("CARGO_BIN_EXE_gale"))
+        .args([
+            "--plain",
+            "watch",
+            "--interval",
+            "0.2",
+            "--max-changes",
+            "1",
+        ])
+        .env("GALE_HOME", h)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let out = gale(
+        h,
+        &[
+            "trait",
+            "set",
+            id,
+            "clearance",
+            "--value",
+            "\"pending\"",
+            "--at",
+            "2026-06-02T09:00:00Z",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    let watched = watcher.wait_with_output().unwrap();
+    assert!(watched.status.success());
+    let events: Vec<serde_json::Value> = String::from_utf8(watched.stdout)
+        .unwrap()
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .filter(|v: &serde_json::Value| v.get("event").is_some())
+        .collect();
+    assert_eq!(events[0]["event"], "baseline");
+    assert_eq!(events[1]["event"], "changed");
+    assert_eq!(events[1]["run"]["run"]["pin"]["revision"], 4);
+    assert_eq!(events[1]["run"]["run"]["stability"]["stable"], true);
+
+    // Re-run explicitly and diff against the first run: the winner lost
+    // their seat because of their own trait.
+    let second = plain(h, &["match"]);
+    let second_id = second["run"]["id"].to_string();
+    assert_stored_matching_is_stable(h, &second_id);
+    let diff = plain(h, &["diff", "1", &second_id]);
+    assert_eq!(diff["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(diff["changes"][0]["trait"], "clearance");
+    let moved = diff["moves"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["applicant"] == id)
+        .unwrap();
+    assert_eq!(moved["kind"], "lost");
+    assert_eq!(moved["causes"][0]["link"], "own");
+
+    // Every run is listed, and a run can be pinned to a past revision.
+    let runs = plain(h, &["runs", "list"]);
+    assert_eq!(runs["runs"].as_array().unwrap().len(), 4);
+    let past = plain(h, &["match", "--as-of", "3", "--proposer", "employers"]);
+    assert_eq!(past["run"]["pin"]["revision"], 3);
+    assert_eq!(past["run"]["stability"]["stable"], true);
+    assert_eq!(past["run"]["proposer"], "employers");
+}
+
+#[test]
+fn bob_matches_an_empty_store_and_explains_a_missing_run_and_both_fail_cleanly() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(gale(home.path(), &["db", "init"]).status.success());
+
+    let out = gale(home.path(), &["match"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("ingest something first"));
+
+    let out = gale(home.path(), &["explain", "7", "app:00001"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("run 7 not found"));
+
+    let out = gale(home.path(), &["match", "--as-of", "yesterday"]);
+    assert!(!out.status.success());
+
+    let out = gale(home.path(), &["runs", "list"]);
+    assert!(stdout(&out).contains("no runs yet"));
+}
+
+#[test]
+fn carol_scores_with_her_own_policy_file_and_a_bad_one_is_rejected() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    assert!(gale(h, &["db", "init"]).status.success());
+    let feed = h.join("feed.jsonl");
+    std::fs::write(
+        &feed,
+        r#"{"type":"node","kind":"applicant","external_id":"app:carol","label":"Carol"}"#,
+    )
+    .unwrap();
+    assert!(gale(h, &["ingest", feed.to_str().unwrap()])
+        .status
+        .success());
+
+    // `$GALE_HOME/gale.toml` is picked up without a flag.
+    std::fs::write(
+        h.join("gale.toml"),
+        "name = \"carols\"\n[school]\nexcessed_priority = \"none\"\n",
+    )
+    .unwrap();
+    let run = plain(h, &["match"]);
+    assert_eq!(run["run"]["policy_name"], "carols");
+
+    let bad = h.join("bad.toml");
+    std::fs::write(&bad, "[applicant]\nnot_a_weight = 1\n").unwrap();
+    let out = gale(h, &["match", "--policy", bad.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("policy"));
 }
