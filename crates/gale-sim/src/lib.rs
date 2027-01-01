@@ -52,6 +52,10 @@
 //! ([`MonteCarlo::welfare_max`]), which leaves the deferred-acceptance
 //! results unchanged. [`Run`] reports a [`MetricsSummary`] (mean and 95%
 //! interval) per matching, keyed by [`RunKey`].
+//!
+//! [`MonteCarlo::sweep`] runs a [`Grid`] of [`PolicyDelta`]s (the cartesian
+//! product of [`Axis`] ranges such as `hts_bonus=0:4:0.5`), every point on
+//! the same draws.
 
 pub mod estimate;
 mod key;
@@ -63,6 +67,7 @@ mod policy;
 mod runner;
 mod summary;
 pub mod survival;
+mod sweep;
 pub mod welfare;
 mod world;
 
@@ -81,6 +86,7 @@ pub use policy::{
 pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
 pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
 pub use survival::{DiscreteHazard, FittedHazard, KaplanMeier, PersonPeriod, SurvivalError};
+pub use sweep::{Axis, Grid, GridPoint, Level, SweepError, MAX_POINTS};
 pub use welfare::{WelfareError, WelfareMax, WelfareObjective, WelfareWeights};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,

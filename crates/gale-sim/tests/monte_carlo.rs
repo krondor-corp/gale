@@ -6,8 +6,8 @@ mod common;
 use common::synthetic_world;
 use gale_engine::EmployerId;
 use gale_sim::{
-    draw_seed, Eligibility, Features, MonteCarlo, Override, PairFeatures, Policy, PolicyDelta,
-    SchoolFeatures, TeacherFeatures, Utilities, World,
+    draw_seed, Eligibility, Features, Grid, MonteCarlo, Override, PairFeatures, Policy,
+    PolicyDelta, SchoolFeatures, TeacherFeatures, Utilities, World,
 };
 
 const ALICE: usize = 0;
@@ -193,6 +193,30 @@ fn an_hts_bonus_fills_more_hard_to_staff_seats_than_the_baseline() {
     assert!(hts.lo > 0.0, "HTS fill delta {hts:?}");
     assert_ne!(c.baseline.key.policy_id, c.policy.key.policy_id);
     assert_eq!(c.baseline.key.world_hash, c.policy.key.world_hash);
+}
+
+#[test]
+fn every_point_of_a_sweep_is_the_run_of_its_policy_on_the_same_draws() {
+    // Three bonuses over the same 10 draws: each point is exactly the run
+    // of that bonus alone, so the points differ only by the policy.
+    let world = synthetic_world(200, 20, 8, 33);
+    let runner = MonteCarlo {
+        welfare_max: false,
+        ..MonteCarlo::new(7, 10)
+    };
+    let grid = Grid::new(vec!["hts_bonus=0:2:1".parse().unwrap()]).unwrap();
+
+    let points = runner.sweep(&world, &Policy::default(), &grid).unwrap();
+
+    assert_eq!(points.len(), 3);
+    for (run, bonus) in points.iter().zip([0.0, 1.0, 2.0]) {
+        let alone = runner.run(&world, &hts_bonus(bonus)).unwrap();
+        assert_eq!(bytes(run), bytes(&alone));
+    }
+    assert!(
+        points[2].summary.applicant_opt.hts_fill_pct.mean
+            > points[0].summary.applicant_opt.hts_fill_pct.mean
+    );
 }
 
 // --- Noise belongs to the pair --------------------------------------------------
