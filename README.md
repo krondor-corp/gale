@@ -38,7 +38,7 @@ gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
 | `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; conditional logit preference estimator |
-| `gale-store` | The SQLite knowledge graph of applicant and employer traits |
+| `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
 
