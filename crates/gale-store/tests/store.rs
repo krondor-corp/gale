@@ -485,3 +485,82 @@ fn non_finite_edge_weights_are_rejected() {
         Err(StoreError::InvalidWeight(_))
     ));
 }
+
+#[test]
+fn ingest_validator_hook_enforces_domain_rules_and_rolls_back_atomically() {
+    struct StrictValidator;
+
+    impl gale_store::IngestValidator for StrictValidator {
+        fn validate_node(&self, kind: &NodeKind, _external_id: &ExternalId) -> Result<(), String> {
+            if matches!(kind.as_str(), "applicant" | "school") {
+                Ok(())
+            } else {
+                Err(format!("disallowed kind `{kind}`"))
+            }
+        }
+
+        fn validate_edge(
+            &self,
+            src_kind: &NodeKind,
+            rel: &Relation,
+            dst_kind: &NodeKind,
+        ) -> Result<(), String> {
+            if src_kind.as_str() == "applicant"
+                && rel.as_str() == "prefers"
+                && dst_kind.as_str() == "school"
+            {
+                Ok(())
+            } else {
+                Err(format!("disallowed edge {src_kind} -{rel}-> {dst_kind}"))
+            }
+        }
+
+        fn validate_attr(
+            &self,
+            _node_kind: &NodeKind,
+            key: &AttrKey,
+            _value: Option<&serde_json::Value>,
+        ) -> Result<(), String> {
+            if key.as_str() == "clearance" {
+                Ok(())
+            } else {
+                Err(format!("disallowed attr `{key}`"))
+            }
+        }
+    }
+
+    let mut db = Database::open_in_memory().unwrap();
+    let opts = IngestOptions::new("validated-feed", ts(9));
+
+    // A batch that violates the validator on line 3 rolls back lines 1 and 2.
+    let bad = r#"{"type": "node", "kind": "applicant", "external_id": "alice"}
+{"type": "node", "kind": "school", "external_id": "ps-11"}
+{"type": "edge", "src": "ps-11", "rel": "prefers", "dst": "alice"}
+"#;
+    let err = gale_store::ingest_reader_with_validator(
+        &mut db,
+        Cursor::new(bad),
+        &opts,
+        &StrictValidator,
+    )
+    .unwrap_err();
+    assert!(matches!(err, StoreError::IngestLine { line: 3, .. }));
+    assert!(Node::by_external_id(&ext("alice"), &db).unwrap().is_none());
+
+    // A compliant batch succeeds cleanly.
+    let good = r#"{"type": "node", "kind": "applicant", "external_id": "alice"}
+{"type": "node", "kind": "school", "external_id": "ps-11"}
+{"type": "edge", "src": "alice", "rel": "prefers", "dst": "ps-11", "weight": 0.9}
+{"type": "attr", "node": "alice", "key": "clearance", "value": "cleared"}
+"#;
+    let report = gale_store::ingest_reader_with_validator(
+        &mut db,
+        Cursor::new(good),
+        &opts,
+        &StrictValidator,
+    )
+    .unwrap();
+    assert_eq!(report.nodes_created, 2);
+    assert_eq!(report.edges_created, 1);
+    assert_eq!(report.attrs_created, 1);
+}

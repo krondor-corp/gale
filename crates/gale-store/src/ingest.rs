@@ -89,6 +89,27 @@ enum IngestRecord {
     },
 }
 
+/// Optional domain schema validator invoked on every JSONL record during ingest.
+///
+/// Implementations live outside `gale-store` (e.g. `gale_doe::DoeSchema`) so
+/// the store remains domain-agnostic while still enforcing strict vocabulary
+/// validation atomically inside the ingest transaction.
+pub trait IngestValidator {
+    fn validate_node(&self, kind: &NodeKind, external_id: &ExternalId) -> Result<(), String>;
+    fn validate_edge(
+        &self,
+        src_kind: &NodeKind,
+        rel: &Relation,
+        dst_kind: &NodeKind,
+    ) -> Result<(), String>;
+    fn validate_attr(
+        &self,
+        node_kind: &NodeKind,
+        key: &AttrKey,
+        value: Option<&Value>,
+    ) -> Result<(), String>;
+}
+
 /// Apply all JSONL records from `reader` inside a single revision.
 ///
 /// Blank lines are ignored. Any malformed line or unknown node reference aborts
@@ -98,6 +119,29 @@ pub fn ingest_reader<R: BufRead>(
     db: &mut Database,
     reader: R,
     options: &IngestOptions,
+) -> Result<IngestReport, StoreError> {
+    ingest_reader_impl(db, reader, options, None)
+}
+
+/// Apply all JSONL records from `reader` inside a single revision, validating
+/// every node kind, relation, endpoint pair, and attribute against `validator`.
+///
+/// Any schema violation aborts the entire transaction and returns
+/// [`StoreError::IngestLine`] with the 1-based line number.
+pub fn ingest_reader_with_validator<R: BufRead>(
+    db: &mut Database,
+    reader: R,
+    options: &IngestOptions,
+    validator: &dyn IngestValidator,
+) -> Result<IngestReport, StoreError> {
+    ingest_reader_impl(db, reader, options, Some(validator))
+}
+
+fn ingest_reader_impl<R: BufRead>(
+    db: &mut Database,
+    reader: R,
+    options: &IngestOptions,
+    validator: Option<&dyn IngestValidator>,
 ) -> Result<IngestReport, StoreError> {
     let mut batch = WriteBatch::begin(db, options.at)?.with_source(&options.default_source);
     if let Some(summary) = &options.summary {
@@ -139,6 +183,7 @@ pub fn ingest_reader<R: BufRead>(
             &mut batch,
             record,
             &options.default_source,
+            validator,
             &mut report,
             line_no,
         )?;
@@ -155,12 +200,17 @@ fn apply_record(
     batch: &mut WriteBatch<'_>,
     record: IngestRecord,
     default_source: &str,
+    validator: Option<&dyn IngestValidator>,
     report: &mut IngestReport,
     line_no: usize,
 ) -> Result<(), StoreError> {
     let map_err = |err: StoreError| StoreError::IngestLine {
         line: line_no,
         message: err.to_string(),
+    };
+    let map_schema_err = |message: String| StoreError::IngestLine {
+        line: line_no,
+        message,
     };
 
     match record {
@@ -171,6 +221,10 @@ fn apply_record(
         } => {
             let kind = NodeKind::new(kind).map_err(map_err)?;
             let external_id = ExternalId::new(external_id).map_err(map_err)?;
+            if let Some(v) = validator {
+                v.validate_node(&kind, &external_id)
+                    .map_err(map_schema_err)?;
+            }
             let label = label.unwrap_or_else(|| external_id.as_str().to_string());
             let (_, outcome) = batch
                 .upsert_node(&kind, &external_id, &label)
@@ -209,6 +263,11 @@ fn apply_record(
                     message: format!("unknown dst node `{dst_ext}`"),
                 })?;
 
+            if let Some(v) = validator {
+                v.validate_edge(&src_node.kind, &rel, &dst_node.kind)
+                    .map_err(map_schema_err)?;
+            }
+
             if unset {
                 match batch
                     .unset_edge(src_node.id, &rel, dst_node.id)
@@ -245,6 +304,12 @@ fn apply_record(
                     line: line_no,
                     message: format!("unknown node `{node_ext}`"),
                 })?;
+
+            if let Some(v) = validator {
+                let val_for_check = if unset { None } else { value.as_ref() };
+                v.validate_attr(&node_row.kind, &key, val_for_check)
+                    .map_err(map_schema_err)?;
+            }
 
             if unset {
                 match batch.unset_attr(node_row.id, &key).map_err(map_err)? {
