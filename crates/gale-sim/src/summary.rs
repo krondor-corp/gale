@@ -11,22 +11,22 @@ use crate::metrics::{Comparison, Metrics};
 /// (normal approximation: mean ± 1.96 standard errors; a single draw, or
 /// draws that all agree, give a zero-width interval).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct Estimate {
+pub struct MeanInterval {
     pub mean: f64,
     pub lo: f64,
     pub hi: f64,
 }
 
-/// Each [`Metrics`] field as an [`Estimate`] over draws. For a delta, each is
+/// Each [`Metrics`] field as an [`MeanInterval`] over draws. For a delta, each is
 /// the per-draw difference policy − baseline.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MetricsSummary {
-    pub placed_pct: Estimate,
-    pub hts_fill_pct: Estimate,
-    pub other_fill_pct: Estimate,
-    pub welfare: Estimate,
-    pub blocking_pairs: Estimate,
-    pub differ_from_applicant_opt: Estimate,
+    pub placed_pct: MeanInterval,
+    pub hts_fill_pct: MeanInterval,
+    pub other_fill_pct: MeanInterval,
+    pub welfare: MeanInterval,
+    pub blocking_pairs: MeanInterval,
+    pub differ_from_applicant_opt: MeanInterval,
 }
 
 /// [`Comparison`] over draws: each matching's [`MetricsSummary`].
@@ -73,7 +73,7 @@ impl ComparisonSummary {
     }
 }
 
-impl Estimate {
+impl MeanInterval {
     /// The estimate of `values`, summed in order; `None` for no values.
     pub fn of(values: &[f64]) -> Option<Self> {
         if values.is_empty() {
@@ -123,12 +123,12 @@ impl MetricsSummary {
         }
         let [placed, hts, other, welfare, blocking, differ] = columns;
         Some(Self {
-            placed_pct: Estimate::of(&placed)?,
-            hts_fill_pct: Estimate::of(&hts)?,
-            other_fill_pct: Estimate::of(&other)?,
-            welfare: Estimate::of(&welfare)?,
-            blocking_pairs: Estimate::of(&blocking)?,
-            differ_from_applicant_opt: Estimate::of(&differ)?,
+            placed_pct: MeanInterval::of(&placed)?,
+            hts_fill_pct: MeanInterval::of(&hts)?,
+            other_fill_pct: MeanInterval::of(&other)?,
+            welfare: MeanInterval::of(&welfare)?,
+            blocking_pairs: MeanInterval::of(&blocking)?,
+            differ_from_applicant_opt: MeanInterval::of(&differ)?,
         })
     }
 }
@@ -163,20 +163,20 @@ mod tests {
     #[test]
     fn one_draw_has_a_zero_width_interval_and_none_has_no_estimate() {
         assert_eq!(
-            Estimate::of(&[3.0]),
-            Some(Estimate {
+            MeanInterval::of(&[3.0]),
+            Some(MeanInterval {
                 mean: 3.0,
                 lo: 3.0,
                 hi: 3.0
             })
         );
-        assert_eq!(Estimate::of(&[]), None);
+        assert_eq!(MeanInterval::of(&[]), None);
     }
 
     #[test]
     fn the_interval_is_the_mean_plus_or_minus_1_96_standard_errors() {
         // [1, 2, 3]: mean 2, sample standard deviation 1, standard error 1/√3.
-        let e = Estimate::of(&[1.0, 2.0, 3.0]).unwrap();
+        let e = MeanInterval::of(&[1.0, 2.0, 3.0]).unwrap();
         assert_eq!(e.mean, 2.0);
         let half = 1.96 / 3f64.sqrt();
         assert!((e.hi - 2.0 - half).abs() < 1e-12);

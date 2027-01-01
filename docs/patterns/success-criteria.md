@@ -17,6 +17,8 @@ make check   # cargo fmt --check + clippy -D warnings + cargo check
 make test    # cargo test --workspace
 ```
 
+If you touched `crates/gale-wasm` or `site/`, also run `make site && make site-check`: the wasm build must reproduce the native fixed-seed fixture.
+
 Which is, spelled out:
 
 ```bash

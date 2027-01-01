@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works · gale</title>
+  <meta name="description" content="gale: a Rust Gale–Shapley matching engine over a time-versioned trait graph, modeled on NYC DOE teacher hiring.">
+  <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem("gale-theme") || "light";</script>
+</head>
+<body>
+<header class="site">
+  <div class="bar">
+    <a class="brand" href="index.html">gale</a>
+    <nav>
+      <a href="index.html">What gale is</a>
+      <a href="how.html" aria-current="page">How it works</a>
+      <a href="results.html">Results</a>
+      <a href="simulator.html">Simulator</a>
+      <a href="links.html">Repo &amp; docs</a>
+    </nav>
+    <button id="theme-toggle" type="button">Dark</button>
+  </div>
+</header>
+<main>
+<h1>How deferred acceptance works</h1>
+<p class="lede">One side proposes, the other side holds its best offers so far and rejects the rest. Nothing is final until nobody has anyone left to propose to. The result is <strong>stable</strong>: no teacher and school both prefer each other to what they got.</p>
+
+<h2>Four teachers, three schools</h2>
+<p>Alice, Bob, Carol and Dave apply to P.S. 11 (2 seats), P.S. 42 (1 seat) and P.S. 84 (1 seat). Each lists the schools best first; each school ranks the teachers. Step through the rounds, then switch which side proposes.</p>
+
+<div class="walk-controls">
+  <div class="seg" role="group" aria-label="Who proposes">
+    <button type="button" data-proposer="applicants" aria-pressed="true">Teachers propose</button>
+    <button type="button" data-proposer="employers" aria-pressed="false">Schools propose</button>
+  </div>
+  <button type="button" id="walk-reset">⏮ Start</button>
+  <button type="button" id="walk-prev">◀ Back</button>
+  <button type="button" id="walk-next">Next ▶</button>
+  <button type="button" id="walk-play">Play</button>
+  <span class="muted small" id="walk-step"></span>
+</div>
+<div class="walk">
+  <div>
+    <svg id="walk-svg" viewBox="0 0 560 330" role="img" aria-labelledby="walk-title"><title id="walk-title">Deferred acceptance on four teachers and three schools</title></svg>
+    <div class="key">
+      <span><i class="dash" style="--c: var(--muted)"></i>proposal this round</span>
+      <span><i style="--c: var(--s1)"></i>held (tentative)</span>
+      <span><i class="dash" style="--c: var(--s2)"></i>rejected</span>
+    </div>
+  </div>
+  <div class="walk-log" id="walk-log" aria-live="polite"></div>
+</div>
+
+<h2>Why it matters which side proposes</h2>
+<p>Both runs end stable, but they differ: when teachers propose, every teacher gets the best school they could get in <em>any</em> stable matching (Alice gets P.S. 84, her second choice). When schools propose, every school does best (P.S. 84 gets Dave, its first choice, and Alice goes to P.S. 11). Two things never change: who gets placed, and how many seats each school fills (the <em>rural hospitals theorem</em>).</p>
+<p>gale's engine runs either side, checks every matching for blocking pairs, and diffs two matchings to show who moved. The example above is tested against the engine itself, in <a href="https://github.com/krondor-corp/gale/blob/main/crates/gale-wasm/tests/fixed_seed.rs"><code>crates/gale-wasm/tests/fixed_seed.rs</code></a>.</p>
+
+<h2>The real thing</h2>
+<ul>
+  <li><strong>Many-to-one.</strong> A vacancy has seats; it holds up to that many applicants.</li>
+  <li><strong>Eligibility first.</strong> A teacher only ranks vacancies they may legally fill: the right license area and grade band, a valid certificate, fingerprint clearance.</li>
+  <li><strong>Scored preferences.</strong> Lists come from traits: home borough, grade band and incentives on the teacher's side; experience, the bilingual extension and excessed status on the school's.</li>
+  <li><strong>Linear time.</strong> Each applicant proposes to each entry on their list at most once, so a run is <code>O(applicants + vacancies + total list length)</code>.</li>
+</ul>
+</main>
+<footer class="site">
+  <div>gale is MIT-licensed · <a href="https://github.com/krondor-corp/gale">github.com/krondor-corp/gale</a> · Simulated results use synthetic applicants; they are illustrative, not findings.</div>
+</footer>
+<script type="module" src="site.js"></script>
+<script type="module" src="how.js"></script>
+</body>
+</html>

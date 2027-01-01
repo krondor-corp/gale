@@ -19,7 +19,8 @@ pub use database::Database;
 pub use error::StoreError;
 pub use ids::{AttrId, AttrKey, EdgeId, ExternalId, NodeId, NodeKind, Relation, Revision};
 pub use ingest::{
-    ingest_reader, ingest_reader_with_validator, IngestOptions, IngestReport, IngestValidator,
+    ingest_reader, ingest_reader_with_validator, IngestOptions, IngestRecord, IngestReport,
+    IngestValidator,
 };
 pub use models::{
     Attr, Direction, Edge, GraphChanges, GraphSnapshot, Neighbor, Node, NodeView, NodeWriteOutcome,

@@ -17,6 +17,12 @@
 //! [`Comparison::run`] runs deferred acceptance both ways on that instance
 //! and reports [`Metrics`] for each matching.
 //!
+//! # Estimation
+//!
+//! [`estimate`] recovers the preferences behind revealed choices:
+//! [`ConditionalLogit`] over [`ChoiceSituation`]s, fitted by Newton–Raphson
+//! into an [`Estimate`].
+//!
 //! # Monte Carlo
 //!
 //! [`MonteCarlo`] repeats that over many draws, each with Gumbel taste noise
@@ -28,6 +34,7 @@
 //! matching fails the run. [`Run`] reports a [`MetricsSummary`] (mean and
 //! 95% interval) per matching, keyed by [`RunKey`].
 
+pub mod estimate;
 mod key;
 mod metrics;
 mod noise;
@@ -37,6 +44,7 @@ mod runner;
 mod summary;
 mod world;
 
+pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
 pub use key::RunKey;
 pub use metrics::{Comparison, Metrics, SimError};
 pub use noise::{draw_seed, taste_noise, Side};
@@ -45,7 +53,7 @@ pub use policy::{
     CertRule, CertRuling, ExcessedPriority, Override, Policy, PolicyDelta, PolicyError,
 };
 pub use runner::{DrawMatchings, MonteCarlo, PolicyComparison, Run};
-pub use summary::{ComparisonSummary, Estimate, MetricsSummary};
+pub use summary::{ComparisonSummary, MeanInterval, MetricsSummary};
 pub use world::{
     Eligibility, Features, PairFeatures, SchoolFeatures, TeacherFeatures, World, WorldError,
 };
