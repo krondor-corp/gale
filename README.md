@@ -41,7 +41,7 @@ gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
 | `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation |
-| `gale-store` | The SQLite knowledge graph of applicant and employer traits |
+| `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |

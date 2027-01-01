@@ -83,7 +83,7 @@ fn alice_finds_and_initializes_the_database_under_gale_home() {
     let json = parse_json(&out);
     assert_eq!(json["db"], db.display().to_string());
     assert_eq!(json["created"], true);
-    assert_eq!(json["schema_version"], 1);
+    assert_eq!(json["schema_version"], 2);
     assert_eq!(json["revision"], 0);
     assert!(db.exists());
 
@@ -91,7 +91,7 @@ fn alice_finds_and_initializes_the_database_under_gale_home() {
     let out = gale(home.path(), &["db", "init", "--plain"]);
     let json = parse_json(&out);
     assert_eq!(json["created"], false);
-    assert_eq!(json["schema_version"], 1);
+    assert_eq!(json["schema_version"], 2);
 
     // `db path --plain` now reports `exists: true`.
     let out = gale(home.path(), &["db", "path", "--plain"]);
