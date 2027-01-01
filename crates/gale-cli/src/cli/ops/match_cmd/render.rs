@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use gale_match::{proposer_str, RunRecord, RunSummary};
+use gale_match::{proposer_str, OpenReason, RunRecord, RunSummary};
 use gale_store::{format_timestamp, ExternalId};
 
 use crate::cli::ui;
@@ -91,6 +91,23 @@ pub fn summary(f: &mut fmt::Formatter<'_>, s: &RunSummary) -> fmt::Result {
             ui::rel(u.license_area.as_str()),
             u.borough.name(),
             u.seats
+        )?;
+    }
+    let no_eligible: Vec<ExternalId> = s
+        .open_vacancies
+        .iter()
+        .filter(|v| v.reason == OpenReason::NoEligible)
+        .map(|v| v.vacancy.clone())
+        .collect();
+    if !no_eligible.is_empty() {
+        writeln!(
+            f,
+            "    {} {}",
+            ui::label(
+                OpenReason::NoEligible.as_str(),
+                &no_eligible.len().to_string()
+            ),
+            ids(&no_eligible),
         )?;
     }
     let rank = |r: Option<f64>| r.map_or("-".to_string(), |r| format!("{r:.2}"));

@@ -10,7 +10,7 @@ use chrono::NaiveDate;
 use gale_doe::{MarketApplicant, MarketSchool, MarketVacancy, BILINGUAL_EXTENSION_CODE};
 use serde::{Deserialize, Serialize};
 
-use crate::policy::{ApplicantWeights, ExcessedPriority, SchoolWeights};
+use crate::policy::{ApplicantWeights, ExcessedPriority, SchoolWeights, Tiebreak};
 use crate::signals::Signals;
 
 /// Assumed door-to-door travel time per kilometre, used to check a
@@ -24,6 +24,10 @@ pub struct Score {
     /// Ranked above every candidate without priority, whatever the total
     /// (excessed teachers under `excessed_priority = "first"`).
     pub priority: bool,
+    /// Years of service in the vacancy's license area, breaking exact ties
+    /// before the lottery (schools' scores under `tiebreak = "seniority"`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub seniority: u16,
     /// Non-zero `weight × feature` terms by feature name.
     pub parts: BTreeMap<String, f64>,
 }
@@ -33,6 +37,7 @@ impl Score {
         Self {
             total: 0.0,
             priority: false,
+            seniority: 0,
             parts: BTreeMap::new(),
         }
     }
@@ -44,6 +49,10 @@ impl Score {
             self.parts.insert(name.to_string(), term);
         }
     }
+}
+
+fn is_zero(n: &u16) -> bool {
+    *n == 0
 }
 
 fn flag(b: bool) -> f64 {
@@ -142,5 +151,12 @@ pub fn school_score(
         score.add("semantic", w.semantic, sim);
     }
     score.priority = w.excessed_priority == ExcessedPriority::First && a.is_excessed();
+    if w.tiebreak == Tiebreak::Seniority {
+        score.seniority = app
+            .seniority
+            .as_ref()
+            .filter(|s| s.license_area == v.vacancy.license_area)
+            .map_or(0, |s| s.years_of_service);
+    }
     score
 }

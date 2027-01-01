@@ -24,6 +24,17 @@ pub enum ExcessedPriority {
     First,
 }
 
+/// What breaks an exact tie between two applicants a school scores the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tiebreak {
+    /// More years of service in the vacancy's license area first (UFT
+    /// seniority), then the seeded lottery.
+    Seniority,
+    /// The seeded lottery alone.
+    Lottery,
+}
+
 /// How an applicant scores a vacancy. See `policy/doe.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +62,7 @@ pub struct SchoolWeights {
     pub graph: f64,
     pub semantic: f64,
     pub excessed_priority: ExcessedPriority,
+    pub tiebreak: Tiebreak,
 }
 
 /// A complete match policy.
@@ -159,6 +171,7 @@ mod tests {
         let policy = MatchPolicy::doe_default();
         assert_eq!(policy.name, "doe-default");
         assert_eq!(policy.school.excessed_priority, ExcessedPriority::First);
+        assert_eq!(policy.school.tiebreak, Tiebreak::Seniority);
         assert_eq!(policy.applicant.incumbent, 1.5);
     }
 
