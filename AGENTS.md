@@ -38,8 +38,8 @@ crates/
 ├── gale-seed/     # Deterministic mock NYC hiring worlds (`gale seed world`)
 └── gale-wasm/     # The site's simulator: synthetic NYC world + gale-engine, for wasm32
 
-data/              # Vendored NYC school skeleton & NYSED certificate titles (+ SOURCES.md), seed distributions
-scripts/           # Utility scripts (`refresh-data.py`; `ref_logit.py`, a uv script: `uv run scripts/ref_logit.py`)
+data/              # Vendored NYC school skeleton, NYSED certificate titles, NYSED staffing/turnover + DBN crosswalk (+ SOURCES.md), seed distributions
+scripts/           # Utility scripts, run with uv (`uv run scripts/…`): `refresh-data.py` + `nysed_staff.py` (refresh needs `mdb-export` from mdbtools), `ref_logit.py`
 docs/              # Contributor/agent documentation
 site/              # GitHub Pages site: static files in src/, built into dist/ by `make site`
 ```
