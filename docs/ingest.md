@@ -10,6 +10,9 @@
 - **Single revision, atomic batch:** all lines in a file apply inside one SQLite transaction under one monotonically increasing `revision` and one batch timestamp (`--at`, defaulting to current UTC time). If any line fails validation or references an unknown node, the entire batch is rolled back and the error reports the 1-based line number.
 - **Idempotent:** re-ingesting the same file is a no-op — nodes are keyed by `external_id`, and open edges/attributes with identical fields are not closed or reopened. When nothing changes, no new revision is allocated.
 - **Append-only:** updating an edge or attribute closes the open row (`valid_to` set to the batch timestamp) and inserts a new open row (`valid_from` set to the batch timestamp, `valid_to = null`). Setting `"unset": true` closes the open row without deleting it.
+- **Valid time vs. revision:** `--at` is valid time, so a batch can be back-dated: a late correction ingested today with `--at` last week gets a new (higher) revision but an earlier `valid_from`. Reads come in two forms:
+  - *As of* a timestamp (`GraphSnapshot::at`, `gale graph show --as-of`) filters on valid time only, so it sees back-dated rows whenever they were ingested.
+  - *Known at* a timestamp and revision (`GraphSnapshot::known_at(valid_ts, revision)`, and `list_known_at` on `Edge`, `Attr` and `Node`) answers "what did the store believe at revision `R` about `valid_ts`": rows created after `R` are hidden, and closes recorded after `R` are ignored, so the row still counts as open. Back-tests use this so a fit made as of `R` cannot see the future. At the latest revision it returns the same rows as the as-of read. Nodes are never closed and their labels are updated in place without a revision trail, so a node read this way carries its current label.
 
 ## Record Types
 
