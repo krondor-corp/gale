@@ -4,7 +4,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 use clap::Args;
-use gale_match::{replay_sim, show_sim, MatchError, ReplayCheck, SimReport};
+use gale_match::{replay_sim, show_saved, MatchError, ReplayCheck, SavedSim};
 use gale_semantic::SemanticStore;
 use gale_store::SimRunId;
 
@@ -16,9 +16,9 @@ use crate::context::store::{open_match_store, OpenMatchStoreError};
 
 #[derive(Args, Debug, Clone)]
 pub struct Show {
-    /// The run's id (printed by `gale sim run`).
+    /// The run's or sweep's id (printed by `gale sim run` or `gale sim sweep`).
     pub run: i64,
-    /// Rerun from the stored pin, policies, seed and draws, and fail unless every result is bit-for-bit the stored one.
+    /// Rerun a run (not a sweep) from the stored pin, policies, seed and draws, and fail unless every result is bit-for-bit the stored one.
     #[arg(long)]
     pub replay: bool,
     /// Worker threads for `--replay` (0: one per CPU). Results do not depend on it.
@@ -29,11 +29,11 @@ pub struct Show {
     pub embedder: EmbedderChoice,
 }
 
-/// A saved run, and what a replay checked.
+/// A saved run or sweep, and what a replay checked.
 #[derive(Debug, serde::Serialize)]
 pub struct ShowOutput {
     #[serde(flatten)]
-    pub report: SimReport,
+    pub saved: SavedSim,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replay: Option<ReplayCheck>,
 }
@@ -62,14 +62,14 @@ impl Op for Show {
         let id = SimRunId::new(self.run);
         if !self.replay {
             return Ok(ShowOutput {
-                report: show_sim(&store, id)?,
+                saved: show_saved(&store, id)?,
                 replay: None,
             });
         }
         let embedder = build_embedder(self.embedder)?;
         let (report, check) = replay_sim(&store, embedder.as_ref(), id, self.jobs)?;
         Ok(ShowOutput {
-            report,
+            saved: SavedSim::Run(Box::new(report)),
             replay: Some(check),
         })
     }
@@ -77,7 +77,10 @@ impl Op for Show {
 
 impl fmt::Display for ShowOutput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        render::report(f, &self.report)?;
+        match &self.saved {
+            SavedSim::Run(report) => render::report(f, report)?,
+            SavedSim::Sweep(report) => render::sweep(f, report)?,
+        }
         if let Some(check) = &self.replay {
             write!(
                 f,

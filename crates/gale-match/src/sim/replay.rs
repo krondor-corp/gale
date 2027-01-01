@@ -44,7 +44,13 @@ pub fn replay_sim(
         revision: stored.run.as_of_revision,
         valid_ts: stored.run.as_of,
     };
-    let (world, _) = load_world(store, embedder, &pin, &request)?;
+    let (world, _) = load_world(
+        store,
+        embedder,
+        &pin,
+        &request.policy,
+        request.baseline.as_ref(),
+    )?;
     let world_hash = gale_sim::world_hash(&world);
     if world_hash != stored.run.world_hash {
         return Err(MatchError::SimWorldChanged {

@@ -289,3 +289,71 @@ fn a_run_that_does_not_exist_is_not_found() {
         Err(MatchError::SimRunNotFound(_))
     ));
 }
+
+// ---------------------------------------------------------------------------
+// Comparing two saved runs
+// ---------------------------------------------------------------------------
+
+#[test]
+fn comparing_a_run_with_itself_finds_every_applicant_unchanged() {
+    let mut store = fixtures::store();
+    let request = SimRequest {
+        keep_draws: true,
+        draws: 4,
+        ..hts_incentive()
+    };
+    let id = run(&mut store, &request).unwrap().report.run.unwrap();
+
+    let c = compare_sims(
+        &store,
+        &HashEmbedder::default(),
+        id,
+        id,
+        SimMatching::SchoolOpt,
+    )
+    .unwrap();
+
+    assert_eq!((c.draws, c.teachers, c.vacancies), (4, 4, 3));
+    assert!(c.applicants.is_empty() && c.vacancy_changes.is_empty());
+    assert_eq!(c.per_draw.unchanged, 4.0);
+}
+
+#[test]
+fn a_run_without_kept_draws_cannot_be_compared() {
+    let mut store = fixtures::store();
+    let kept = SimRequest {
+        keep_draws: true,
+        ..hts_incentive()
+    };
+    let with = run(&mut store, &kept).unwrap().report.run.unwrap();
+    let without = run(&mut store, &hts_incentive())
+        .unwrap()
+        .report
+        .run
+        .unwrap();
+
+    let err = compare_sims(
+        &store,
+        &HashEmbedder::default(),
+        with,
+        without,
+        SimMatching::ApplicantOpt,
+    )
+    .unwrap_err();
+    assert!(matches!(err, MatchError::SimNoKeptDraws { run, .. } if run == without));
+    assert!(err.to_string().contains("--keep-draws"));
+
+    // Kept draws of another length are not the same draws.
+    let shorter = SimRequest { draws: 3, ..kept };
+    let short = run(&mut store, &shorter).unwrap().report.run.unwrap();
+    assert!(matches!(
+        compare_sims(
+            &store,
+            &HashEmbedder::default(),
+            with,
+            short,
+            SimMatching::ApplicantOpt
+        ),
+        Err(MatchError::SimCompareDraws { .. })
+    ));
+}

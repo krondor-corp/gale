@@ -1315,3 +1315,210 @@ fn bob_simulates_with_heavier_school_welfare_kept_draws_a_pinned_revision_and_no
     assert!(!out.status.success());
     assert!(stderr(&out).contains("score pairs differently"));
 }
+
+// --- Simulation: gale sim sweep / compare ---
+
+#[test]
+fn alice_sweeps_the_hts_bonus_writes_csv_and_shows_the_sweep_again() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    seeded_sim_home(h);
+    let policy = h.join("default.toml");
+    let csv = h.join("sweep.csv");
+
+    // The issue's sweep, on fewer draws: a table, one row per bonus.
+    let out = gale(
+        h,
+        &[
+            "sim",
+            "sweep",
+            "--policy",
+            policy.to_str().unwrap(),
+            "--param",
+            "hts_bonus=0:4:0.5",
+            "--draws",
+            "10",
+            "--seed",
+            "7",
+            "--out",
+            csv.to_str().unwrap(),
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.starts_with("sweep 1  policy=default  draws=10  seed=7"));
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[1].split_whitespace().collect::<Vec<_>>(),
+        ["hts_bonus", "hts_fill", "other_fill", "placed"]
+    );
+    assert!(lines[2].starts_with("0.0 "));
+    assert!(lines[10].starts_with("4.0 "));
+    assert!(text.contains("wrote "));
+    assert!(text.contains("show with `gale sim show 1`"));
+
+    // The CSV: a header and nine points, no welfare-max columns.
+    let written = std::fs::read_to_string(&csv).unwrap();
+    let rows: Vec<&str> = written.lines().collect();
+    assert_eq!(rows.len(), 1 + 9);
+    assert!(rows[0].starts_with("hts_bonus,applicant_opt.placed_pct,"));
+    assert!(!rows[0].contains("welfare_max."));
+    assert!(rows[9].starts_with("4.0,"));
+
+    // `gale sim show` gives the saved sweep back, as text and as JSON.
+    let shown = stdout(&gale(h, &["sim", "show", "1"]));
+    assert_eq!(shown.lines().nth(1), Some(lines[1]));
+    let json = plain(h, &["sim", "show", "1"]);
+    assert_eq!(json["params"][0]["spec"], "hts_bonus=0:4:0.5");
+    assert_eq!(json["points"].as_array().unwrap().len(), 9);
+    assert_eq!(json["points"][8]["params"]["hts_bonus"], 4.0);
+    // A sweep is not replayed.
+    let out = gale(h, &["sim", "show", "1", "--replay"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("sim run 1 is a sweep, not a run"));
+}
+
+#[test]
+fn bob_sweeps_a_two_parameter_grid_as_json_and_bad_params_fail_cleanly() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    seeded_sim_home(h);
+    let policy = h.join("default.toml");
+    let csv = h.join("grid.csv");
+    let sweep = |extra: &[&str]| {
+        let mut args = vec![
+            "sim",
+            "sweep",
+            "--policy",
+            policy.to_str().unwrap(),
+            "--draws",
+            "4",
+        ];
+        args.extend_from_slice(extra);
+        gale(h, &args)
+    };
+
+    let out = sweep(&[
+        "--param",
+        "hts_bonus=0:1:1",
+        "--param",
+        "excessed_priority=none,first",
+        "--welfare-max",
+        "--out",
+        csv.to_str().unwrap(),
+        "--no-save",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let written = std::fs::read_to_string(&csv).unwrap();
+    let rows: Vec<&str> = written.lines().collect();
+    assert_eq!(rows.len(), 1 + 4);
+    assert!(rows[0].starts_with("hts_bonus,excessed_priority,applicant_opt.placed_pct,"));
+    assert!(rows[0].contains("welfare_max.placed_pct"));
+    assert!(rows[2].starts_with("0.0,first,"));
+
+    let mut args = vec!["--plain"];
+    let policy_arg = policy.to_str().unwrap();
+    args.extend([
+        "sim",
+        "sweep",
+        "--policy",
+        policy_arg,
+        "--draws",
+        "4",
+        "--param",
+        "hts_bonus=0:1:1",
+        "--param",
+        "excessed_priority=none,first",
+    ]);
+    let json = parse_json(&gale(h, &args));
+    assert_eq!(json["run"], 1);
+    let points = json["points"].as_array().unwrap();
+    assert_eq!(points.len(), 4);
+    assert_eq!(points[3]["params"]["hts_bonus"], 1.0);
+    assert_eq!(points[3]["params"]["excessed_priority"], "first");
+    assert!(points[0]["summary"]["applicant_opt"]["hts_fill_pct"]["mean"].is_number());
+    assert!(json["csv"].is_null());
+
+    for (param, needle) in [
+        ("hts_bonsu=0:1:1", "unknown policy key `hts_bonsu`"),
+        ("hts_bonus=0:1:0", "step must be positive"),
+        ("hts_bonus", "expected `name=start:stop:step`"),
+    ] {
+        let out = sweep(&["--param", param]);
+        assert!(!out.status.success(), "{param}");
+        assert!(stderr(&out).contains(needle), "{param}: {}", stderr(&out));
+    }
+    let out = sweep(&["--param", "hts_bonus=0,1", "--param", "hts_bonus=2"]);
+    assert!(stderr(&out).contains("`hts_bonus` is swept twice"));
+}
+
+#[test]
+fn carol_compares_the_default_with_the_hts_incentive_applicant_by_applicant() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    seeded_sim_home(h);
+    let run = |policy: &str, keep: bool| {
+        let path = h.join(policy);
+        let mut args = vec![
+            "sim",
+            "run",
+            "--policy",
+            path.to_str().unwrap(),
+            "--draws",
+            "6",
+            "--seed",
+            "7",
+        ];
+        if keep {
+            args.push("--keep-draws");
+        }
+        let out = gale(h, &args);
+        assert!(out.status.success(), "{}", stderr(&out));
+    };
+    run("default.toml", true);
+    run("hts-incentive.toml", true);
+    run("default.toml", false);
+
+    // The text: who moved, gained or lost, and which vacancies changed.
+    let out = gale(h, &["sim", "compare", "1", "2"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = stdout(&out);
+    for needle in [
+        "run 1 (default) → run 2 (hts-incentive)  applicant_opt  6 draws, same seed",
+        "per draw: ",
+        "(of 60 applicants)",
+        "applicant",
+        "usual a → usual b",
+        "vacancy",
+        "departures",
+    ] {
+        assert!(text.contains(needle), "missing {needle:?}:\n{text}");
+    }
+
+    // `--plain`: per-draw totals add up, and every listed applicant changed.
+    let json = plain(h, &["sim", "compare", "1", "2", "--matching", "school-opt"]);
+    assert_eq!(json["matching"], "school_opt");
+    assert_eq!(json["draws"], 6);
+    assert_eq!(json["same_seed"], true);
+    let d = &json["per_draw"];
+    let sum: f64 = ["moved", "gained", "lost", "unchanged"]
+        .iter()
+        .map(|k| d[k].as_f64().unwrap())
+        .sum();
+    assert!((sum - 60.0).abs() < 1e-9);
+    let applicants = json["applicants"].as_array().unwrap();
+    assert!(!applicants.is_empty(), "a bonus of 1.5 moves someone");
+    for a in applicants {
+        let changed = ["moved", "gained", "lost"]
+            .iter()
+            .map(|k| a[k].as_u64().unwrap())
+            .sum::<u64>();
+        assert!(changed > 0);
+    }
+    assert!(json["vacancy_changes"][0]["hard_to_staff"].is_boolean());
+
+    // Run 3 kept no draws, so there is nothing to compare.
+    let out = gale(h, &["sim", "compare", "1", "3"]);
+    assert!(!out.status.success());
+    assert!(stderr(&out).contains("sim run 3 kept no applicant_opt draws"));
+}

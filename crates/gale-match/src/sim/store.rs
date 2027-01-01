@@ -81,6 +81,13 @@ impl Stored {
     pub fn load(store: &SemanticStore, id: SimRunId) -> Result<Self, MatchError> {
         let db = store.db();
         let run = SimRun::get(id, db)?.ok_or(MatchError::SimRunNotFound(id))?;
+        if run.kind != SimRunKind::Run {
+            return Err(MatchError::SimRunKind {
+                run: id,
+                kind: run.kind,
+                expected: SimRunKind::Run,
+            });
+        }
         let params: Params = serde_json::from_value(run.params.clone())?;
         let policy_row = |pid| {
             SimPolicy::get(pid, db)?
@@ -89,7 +96,7 @@ impl Stored {
         let policy_stored = policy_row(run.policy_id)?;
         let baseline_stored = run.baseline_policy_id.map(policy_row).transpose()?;
         let rows = SimResult::list_for_run(id, db)?;
-        let summary = summary_of("", &rows)?
+        let summary = summary_of("", None, &rows)?
             .ok_or_else(|| MatchError::Corrupt(format!("sim run {id} has no results")))?;
         let baseline_report = match (&baseline_stored, &params.baseline_policy_id) {
             (Some(b), Some(policy_id)) => {
@@ -100,8 +107,8 @@ impl Stored {
                         id: Some(b.id),
                     },
                     policy_id: policy_id.clone(),
-                    summary: summary_of("baseline.", &rows)?.ok_or_else(missing)?,
-                    delta: summary_of("delta.", &rows)?.ok_or_else(missing)?,
+                    summary: summary_of("baseline.", None, &rows)?.ok_or_else(missing)?,
+                    delta: summary_of("delta.", None, &rows)?.ok_or_else(missing)?,
                 })
             }
             _ => None,

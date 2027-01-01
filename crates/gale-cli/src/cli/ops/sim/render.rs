@@ -1,9 +1,10 @@
-//! The table `gale sim run` and `gale sim show` print: one column per
-//! matching, one row per metric, then the baseline delta.
+//! The tables `gale sim run`, `gale sim sweep` and `gale sim show` print:
+//! for a run, one column per matching, one row per metric, then the
+//! baseline delta; for a sweep, one row per grid point.
 
 use std::fmt;
 
-use gale_match::SimReport;
+use gale_match::{SimReport, SweepReport};
 use gale_sim::{MeanInterval, MetricsSummary};
 use gale_store::format_timestamp;
 
@@ -83,6 +84,70 @@ pub fn report(f: &mut fmt::Formatter<'_>, r: &SimReport) -> fmt::Result {
                 interval(&d.hts_fill_pct)
             ))
         )?;
+    }
+    Ok(())
+}
+
+/// A sweep: header, then per grid point its levels and the
+/// applicant-optimal matching's fill rates.
+pub fn sweep(f: &mut fmt::Formatter<'_>, r: &SweepReport) -> fmt::Result {
+    let run = match r.run {
+        Some(id) => format!("sweep {id}"),
+        None => "sweep (not saved)".to_string(),
+    };
+    writeln!(
+        f,
+        "{}  policy={}  draws={}  seed={}  as-of={} (r{})  {}",
+        ui::ident(run),
+        r.policy.name,
+        r.draws,
+        r.seed,
+        format_timestamp(r.as_of),
+        r.as_of_revision,
+        ui::dim(format!(
+            "{} applicants, {} vacancies, {} seats; applicant-optimal",
+            r.teachers, r.vacancies, r.seats
+        )),
+    )?;
+    let mut header: Vec<String> = r.params.iter().map(|p| p.name.clone()).collect();
+    header.extend(["hts_fill", "other_fill", "placed"].map(String::from));
+    let rows: Vec<Vec<String>> = r
+        .points
+        .iter()
+        .map(|p| {
+            let mut row: Vec<String> = r
+                .params
+                .iter()
+                .map(|param| {
+                    p.params
+                        .get(&param.name)
+                        .map_or_else(String::new, |l| l.to_string())
+                })
+                .collect();
+            let m = &p.summary.applicant_opt;
+            row.extend(
+                [m.hts_fill_pct, m.other_fill_pct, m.placed_pct].map(|e| format!("{:.1}%", e.mean)),
+            );
+            row
+        })
+        .collect();
+    let widths: Vec<usize> = (0..header.len())
+        .map(|c| {
+            rows.iter()
+                .map(|row| row[c].len())
+                .chain([header[c].len()])
+                .max()
+                .unwrap_or(0)
+                + 2
+        })
+        .collect();
+    for line in std::iter::once(&header).chain(&rows) {
+        let text: String = line
+            .iter()
+            .zip(&widths)
+            .map(|(cell, &w)| format!("{cell:<w$}"))
+            .collect();
+        writeln!(f, "{}", text.trim_end())?;
     }
     Ok(())
 }
