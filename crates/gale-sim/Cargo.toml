@@ -24,4 +24,7 @@ rayon = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# Hungarian-algorithm oracle for the welfare-max solver's tests.
+pathfinding = { workspace = true }
+proptest = { workspace = true }
 serde_json = { workspace = true }
