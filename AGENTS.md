@@ -27,6 +27,7 @@ cargo run --bin gale -- --help # Run the CLI
 crates/
 ├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
+├── gale-semantic/ # Semantic embeddings (`sqlite-vec`), embedders, semantic + graph similarity
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 └── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
 
@@ -35,7 +36,7 @@ scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); the rest of the domain is to come.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest. `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); the rest of the domain is to come.
 
 ## CLI
 
@@ -45,6 +46,8 @@ docs/              # Contributor/agent documentation
 - `gale ingest <file.jsonl>` — ingest nodes, edges, and attributes as one revision, idempotent on `external_id`
 - `gale trait set|unset|show <node> …` — set, close, or inspect edge traits and scalar attributes on a node
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
+- `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
+- `gale similar <node> [--kind vacancy] [-k 10]` — find similar nodes by semantic embeddings and shared typed graph neighbors
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation

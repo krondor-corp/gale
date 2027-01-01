@@ -21,10 +21,12 @@ Which is, spelled out:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo check --workspace --all-targets --all-features
-cargo test --workspace --all-features
+cargo clippy --workspace --all-targets -- -D warnings
+cargo check --workspace --all-targets
+cargo test --workspace
 ```
+
+To also verify optional features (such as `fastembed`), pass `CARGO_FEATURES=--all-features`.
 
 ---
 
