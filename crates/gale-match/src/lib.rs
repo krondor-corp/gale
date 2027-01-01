@@ -36,4 +36,4 @@ pub use run::{
     MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,
 };
 pub use signals::Signals;
-pub use summary::{RunSummary, UnfilledSeats};
+pub use summary::{OpenReason, OpenVacancy, RunSummary, UnfilledSeats};
