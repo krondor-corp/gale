@@ -45,9 +45,9 @@ pub struct Comparison {
     pub applicant_opt: Metrics,
     /// School-proposing deferred acceptance.
     pub school_opt: Metrics,
-    /// The welfare-maximizing matching (weights `1,1`). Its blocking pairs
-    /// are a result, not an error.
-    pub welfare_max: Metrics,
+    /// The welfare-maximizing matching (weights `1,1`), if it was solved
+    /// for. Its blocking pairs are a result, not an error.
+    pub welfare_max: Option<Metrics>,
 }
 
 /// Why a world could not be simulated.
@@ -89,12 +89,12 @@ pub enum SimError {
 pub(crate) type Solver = fn(&Instance, Proposer) -> Result<Matching, EngineError>;
 
 /// Both deferred-acceptance matchings of one instance, checked stable, and
-/// its welfare-max matching, with their metrics.
+/// its welfare-max matching if asked for, with their metrics.
 pub(crate) struct Solved {
     pub comparison: Comparison,
     pub applicant_opt: Matching,
     pub school_opt: Matching,
-    pub welfare_max: Matching,
+    pub welfare_max: Option<Matching>,
 }
 
 impl Metrics {
@@ -150,23 +150,30 @@ impl Comparison {
     /// solver, and measures all three.
     pub fn run(world: &World, policy: &Policy) -> Result<Self, SimError> {
         let utilities = Utilities::of(world, policy)?;
-        Ok(Self::solve(world, policy, &utilities, deferred_acceptance)?.comparison)
+        Ok(Self::solve(world, policy, &utilities, deferred_acceptance, true)?.comparison)
     }
 
     /// Builds the instance from `utilities`, solves it both ways with
     /// `solver`, fails if either matching has a blocking pair, solves for
-    /// welfare-max (whose blocking pairs are only counted), and measures.
+    /// welfare-max if `welfare_max` (whose blocking pairs are only counted),
+    /// and measures. The deferred-acceptance metrics are the same either
+    /// way: `welfare_normalized` needs only the objective, not its solution.
     pub(crate) fn solve(
         world: &World,
         policy: &Policy,
         utilities: &Utilities,
         solver: Solver,
+        welfare_max: bool,
     ) -> Result<Solved, SimError> {
         let instance = build_instance(world, policy, utilities);
         let applicant_opt = stable(&instance, solver, Proposer::Applicants)?;
         let school_opt = stable(&instance, solver, Proposer::Employers)?;
         let objective = WelfareObjective::new(&instance, utilities, WelfareWeights::default())?;
-        let welfare_max = objective.solve()?.matching;
+        let welfare_max = if welfare_max {
+            Some(objective.solve()?.matching)
+        } else {
+            None
+        };
         let measure =
             |m| Metrics::measure(world, utilities, &instance, &objective, m, &applicant_opt);
 
@@ -174,7 +181,7 @@ impl Comparison {
             comparison: Self {
                 applicant_opt: measure(&applicant_opt)?,
                 school_opt: measure(&school_opt)?,
-                welfare_max: measure(&welfare_max)?,
+                welfare_max: welfare_max.as_ref().map(measure).transpose()?,
             },
             applicant_opt,
             school_opt,
@@ -271,7 +278,7 @@ mod tests {
 
         // Both stable matchings already fill every seat at the highest
         // welfare there is, so welfare-max ties with them and is stable too.
-        let w = &comparison.welfare_max;
+        let w = comparison.welfare_max.as_ref().unwrap();
         assert_eq!(w.placed_pct, 100.0);
         assert_eq!(w.welfare, 6.0);
         assert_eq!(w.welfare_normalized, a.welfare_normalized);

@@ -35,7 +35,10 @@ pub struct MetricsSummary {
 pub struct ComparisonSummary {
     pub applicant_opt: MetricsSummary,
     pub school_opt: MetricsSummary,
-    pub welfare_max: MetricsSummary,
+    /// Present only if every draw solved for welfare-max (see
+    /// `MonteCarlo::welfare_max`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub welfare_max: Option<MetricsSummary>,
 }
 
 impl ComparisonSummary {
@@ -55,14 +58,19 @@ impl ComparisonSummary {
         policy: &[Comparison],
         summarize: impl Fn(&[Metrics], &[Metrics]) -> Option<MetricsSummary>,
     ) -> Option<Self> {
-        let pick = |draws: &[Comparison], f: fn(&Comparison) -> &Metrics| {
-            draws.iter().map(|c| f(c).clone()).collect::<Vec<_>>()
+        let pick = |draws: &[Comparison], f: fn(&Comparison) -> Option<&Metrics>| {
+            draws
+                .iter()
+                .map(|c| f(c).cloned())
+                .collect::<Option<Vec<_>>>()
         };
-        let by = |f: fn(&Comparison) -> &Metrics| summarize(&pick(baseline, f), &pick(policy, f));
+        let by = |f: fn(&Comparison) -> Option<&Metrics>| {
+            summarize(&pick(baseline, f)?, &pick(policy, f)?)
+        };
         Some(Self {
-            applicant_opt: by(|c| &c.applicant_opt)?,
-            school_opt: by(|c| &c.school_opt)?,
-            welfare_max: by(|c| &c.welfare_max)?,
+            applicant_opt: by(|c| Some(&c.applicant_opt))?,
+            school_opt: by(|c| Some(&c.school_opt))?,
+            welfare_max: by(|c| c.welfare_max.as_ref()),
         })
     }
 }

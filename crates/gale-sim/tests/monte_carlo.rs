@@ -73,6 +73,81 @@ fn taste_noise_makes_draws_differ_and_no_noise_makes_them_all_alike() {
     assert!(welfare.hi - welfare.lo < 1e-9, "{welfare:?}");
 }
 
+// --- Skipping welfare-max ------------------------------------------------------
+
+#[test]
+fn skipping_welfare_max_drops_it_and_leaves_both_deferred_acceptance_summaries_byte_identical() {
+    // 300 teachers, 25 schools, 8 candidate schools each; baseline vs. an
+    // HTS bonus, 24 draws, every draw's matchings kept.
+    let world = synthetic_world(300, 25, 8, 2027);
+    let (baseline, policy) = (Policy::default(), hts_bonus(1.5));
+    let run = |welfare_max, jobs| {
+        let runner = MonteCarlo {
+            jobs,
+            welfare_max,
+            keep_draws: true,
+            ..MonteCarlo::new(7, 24)
+        };
+        runner.compare(&world, &baseline, &policy).unwrap()
+    };
+
+    let with = run(true, 1);
+    let without = run(false, 1);
+
+    // --- No welfare-max anywhere in the run without it ---
+    for r in [&without.baseline, &without.policy] {
+        assert!(r.summary.welfare_max.is_none());
+        assert!(!r.key.welfare_max);
+        let draws = r.draws.as_ref().unwrap();
+        assert!(draws.iter().all(|d| d.welfare_max.is_none()));
+    }
+    assert!(without.delta.welfare_max.is_none());
+    assert!(with.policy.summary.welfare_max.is_some());
+
+    // --- Both DA summaries and matchings are the same bits either way ---
+    for (w, wo) in [
+        (&with.baseline, &without.baseline),
+        (&with.policy, &without.policy),
+    ] {
+        assert_eq!(
+            bytes(&w.summary.applicant_opt),
+            bytes(&wo.summary.applicant_opt)
+        );
+        assert_eq!(bytes(&w.summary.school_opt), bytes(&wo.summary.school_opt));
+        for (dw, dwo) in w
+            .draws
+            .as_ref()
+            .unwrap()
+            .iter()
+            .zip(wo.draws.as_ref().unwrap())
+        {
+            assert_eq!(dw.applicant_opt, dwo.applicant_opt);
+            assert_eq!(dw.school_opt, dwo.school_opt);
+        }
+    }
+    assert_eq!(
+        bytes(&with.delta.applicant_opt),
+        bytes(&without.delta.applicant_opt)
+    );
+    assert_eq!(
+        bytes(&with.delta.school_opt),
+        bytes(&without.delta.school_opt)
+    );
+
+    // --- Same world and policy, but a different run ---
+    assert_eq!(with.policy.key.world_hash, without.policy.key.world_hash);
+    assert_eq!(with.policy.key.policy_id, without.policy.key.policy_id);
+    assert_ne!(with.policy.key, without.policy.key);
+
+    // --- And still byte-identical for 1 and 8 jobs ---
+    assert_eq!(bytes(&without), bytes(&run(false, 8)));
+}
+
+/// Anything `Serialize`, as JSON bytes.
+fn bytes<T: serde::Serialize>(x: &T) -> Vec<u8> {
+    serde_json::to_vec(x).unwrap()
+}
+
 // --- Stability ----------------------------------------------------------------
 
 #[test]
