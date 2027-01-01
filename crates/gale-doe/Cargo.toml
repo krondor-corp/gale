@@ -1,0 +1,17 @@
+[package]
+name = "gale-doe"
+version = "0.1.0"
+edition.workspace = true
+repository.workspace = true
+description = "Gale DOE: the domain model of NYC DOE teacher hiring (applicants, schools, traits)."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_doe"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]

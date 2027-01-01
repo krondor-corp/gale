@@ -1,0 +1,71 @@
+# Project Guide
+
+gale: a Rust matching engine and CLI. It runs Gale–Shapley (deferred acceptance) over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
+
+## Quick Reference
+
+Required tools: cargo (stable), make.
+
+```bash
+make check                    # Quality gate: fmt-check + clippy -D warnings + cargo check (CI)
+make test                     # Run all tests
+make build                    # cargo build --workspace
+make fmt                      # Format code
+make lint                     # Clippy, warnings are errors
+make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
+make install                  # Release install into ~/.cargo/bin
+make uninstall                # Remove ~/.cargo/bin/gale
+make help                     # Every target
+cargo run --bin gale -- --help # Run the CLI
+```
+
+## Project Structure
+
+```
+crates/
+├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
+├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
+├── gale-store/    # SQLite knowledge graph of applicant and employer traits
+└── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
+
+docs/              # Contributor/agent documentation
+```
+
+`gale-engine`, `gale-store` and `gale-doe` are empty for now; later work adds the store, the domain, the engine and the commands.
+
+## CLI
+
+- `gale version` — version and build info
+- `gale db path` — where the database lives: `$GALE_HOME/gale.db`, `GALE_HOME` defaulting to `~/.gale` (a stub: it doesn't create the file)
+- `--plain` (global) — print the op's output as JSON instead of the styled text
+
+## Documentation
+
+- `docs/patterns/` — Cross-cutting conventions, CLI boundaries, success criteria
+  - `docs/patterns/cli.md` — the Op pattern: read before adding a command
+  - `docs/patterns/conventions.md` — errors, crate boundaries, tests, models
+  - `docs/patterns/success-criteria.md` — what "done" means
+
+## Constraints
+
+1. **All CI checks must pass** before creating a PR:
+   - `make check` — formatted, no clippy warnings, compiles
+   - `make test` — all tests pass
+2. **Follow existing patterns** — match style of existing code (see `docs/patterns/conventions.md`)
+3. **Write tests** — unit tests in `#[cfg(test)]` modules, integration tests in `tests/`
+4. **Tests must read like stories** — named actors (Alice, Bob; P.S. 11), scenario-based names, clear section comments
+5. **Update docs** — keep `docs/`, this file and `README.md` in sync with code changes
+6. **Op pattern for CLI** — commands return typed data, never print; formatting in Display impls
+7. **Keep the engine pure** — `gale-engine` does no IO
+8. **Module per responsibility** — split files > 200 lines with distinct sections
+
+## Do Not
+
+- Push to main directly — create a PR
+- Skip clippy warnings — fix them
+- Add debug code (`println!`, `dbg!`) to commits
+- Use `#[allow(dead_code)]` — remove unused code instead
+- Write speculative code without a caller
+- Print from `Op::run()` — return data, format in Display
+- Add a `--json` flag to the CLI — `--plain` is the JSON output
+- Create documentation files unless explicitly asked

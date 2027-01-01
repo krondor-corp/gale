@@ -1,0 +1,17 @@
+[package]
+name = "gale-engine"
+version = "0.1.0"
+edition.workspace = true
+repository.workspace = true
+description = "Gale engine: pure Gale–Shapley (deferred acceptance) matching. No IO."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_engine"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]

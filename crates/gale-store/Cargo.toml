@@ -1,0 +1,17 @@
+[package]
+name = "gale-store"
+version = "0.1.0"
+edition.workspace = true
+repository.workspace = true
+description = "Gale store: the SQLite knowledge graph of applicant and employer traits."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_store"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
