@@ -104,6 +104,26 @@ missing kinds (4):
 
 With `--plain` the output is `{"kinds": [{"kind", "count", "corrections", "first", "last"}, …], "total", "first", "last", "gaps": [{"kind", "means"}, …]}`. The counts come from the store (`gale_store::HistCoverage`); what a gap means is domain knowledge and lives in `gale_doe::history`.
 
+## From events to choice sets
+
+`gale_sim::observe` turns history into the choice situations the conditional logit (`gale_sim::estimate`) is fitted on. It is pure: it takes in-memory rows, and `gale_doe::observe` reads the store into them (`sim_events` over `HistEvent::list_known_at(t, R)`, with a `Roster` of dense teacher and school indices). Employment going into each season (`Employment`) and option features (`FeatureRow`, one per teacher, school, season and side) come from the graph at the fit time.
+
+- **Leakage guard.** `Observations::new(t, R_t, events, employment, features)` rejects, as an error, any event with `occurred_at > t` or `created_revision > R_t`, and any employment or feature row observed or learned after them. Read with `list_known_at(t, R_t)` and it never fires.
+- **Corrections.** An event named by another's `payload.supersedes` is dropped; a chain of corrections leaves only the last.
+- **Seasons.** One period per year. A season runs from 1 September to 31 August and is named for the year it ends (`gale_doe::observe::season_of`), so a mid-year move in November 2024 folds into the 2025 season.
+- **Only kinds that exist.** Each evidence needs certain kinds; if one has no events, `Observations::build` returns `Built::Missing` with the kinds, and `gale_doe::observe::gaps_of` says what each rules out, instead of fitting on what is left.
+
+| Evidence | Needs | Side | Choice set | Chosen |
+|----------|-------|------|------------|--------|
+| Offer response | `offer`, `offer_response` | teacher | at her first acceptance (else last decline) in the season: offers held then (received, not declined before), + stay if employed, + outside | the accepted offer, else stay, else outside |
+| Application | `vacancy_open`, `application` | teacher | one binary choice per vacancy open while she applied (posted by her last application, not closed before her first) that she is eligible for (has a teacher-side feature row); a robustness check, never pooled | applied or not |
+| Hire | `application`, `hire` | school | at each hire, the vacancy's applicants then (applied by that time, not yet hired there or elsewhere); sequential picks for multi-seat vacancies (exploded logit); a closed vacancy with seats left ends with the outside option | the hire; the empty seat |
+| Transfer / exit | `transfer`, `exit` | teacher | every teacher employed going into the season: offers held at her decision + the school she moved to + stay + outside | the new school (a transfer, or an exit then a hire elsewhere: a move, not a leave); outside for an exit alone; stay otherwise. Exits with `payload.by = "school"` are left out and counted |
+
+The outside option has utility 0: for a teacher, leaving the system; for a school, leaving the seat open. A teacher's own school is her stay option, so its teacher-side feature row carries the incumbency and tenure terms.
+
+**Identification.** Observed choices are equilibrium outcomes: a teacher can only pick among the offers schools made. Teacher coefficients therefore come from choices among offers, not from all vacancies; using every vacancy as the choice set would read supply limits as distaste. Each evidence's definition (`Evidence::choice_set`) says so, and `Choices::logit` records it as the fit's `choice_set`.
+
 ## CLI usage
 
 ```bash
