@@ -30,6 +30,9 @@ owo-colors = { version = "4", features = ["supports-colors"] }
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 
+# Storage
+rusqlite = { version = "0.32", features = ["bundled"] }
+
 # Utility
 thiserror = "1.0"
 dirs = "5.0"

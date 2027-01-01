@@ -1,4 +1,25 @@
-//! `gale-store` — the SQLite knowledge graph of applicant and
-//! employer traits that the engine matches over.
+//! `gale-store` — SQLite time-versioned knowledge graph of applicant and
+//! employer traits.
 //!
-//! Empty until the store lands.
+//! All mutations are append-only inside transactional [`WriteBatch`]es, each
+//! stamped with a monotonically increasing [`Revision`]. Temporal queries
+//! support "as of" snapshots, neighbor lookups by relation, and incremental
+//! changes since a timestamp.
+
+mod batch;
+mod database;
+mod error;
+mod ids;
+mod ingest;
+mod models;
+mod time;
+
+pub use batch::{BatchCommit, WriteBatch};
+pub use database::Database;
+pub use error::StoreError;
+pub use ids::{AttrId, AttrKey, EdgeId, ExternalId, NodeId, NodeKind, Relation, Revision};
+pub use ingest::{ingest_reader, IngestOptions, IngestReport};
+pub use models::{
+    Attr, Direction, Edge, GraphChanges, GraphSnapshot, Neighbor, Node, NodeView, NodeWriteOutcome,
+    RevisionRecord, TraitWriteOutcome,
+};

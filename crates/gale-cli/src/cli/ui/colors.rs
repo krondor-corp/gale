@@ -30,3 +30,19 @@ pub fn dim<S: AsRef<str>>(s: S) -> String {
             .to_string()
     })
 }
+
+/// Yellow — relation names and attribute keys.
+pub fn rel<S: AsRef<str>>(s: S) -> String {
+    styled(s, |x| {
+        x.if_supports_color(Stream::Stdout, |x| x.yellow().to_string())
+            .to_string()
+    })
+}
+
+/// Green — status verbs for completed mutations.
+pub fn ok<S: AsRef<str>>(s: S) -> String {
+    styled(s, |x| {
+        x.if_supports_color(Stream::Stdout, |x| x.green().to_string())
+            .to_string()
+    })
+}

@@ -1,3 +1,4 @@
-//! Context shared by ops: where gale keeps its state.
+//! Context shared by ops: where gale keeps its state and how it opens the store.
 
 pub mod paths;
+pub mod store;

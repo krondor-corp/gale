@@ -1,6 +1,4 @@
-//! `gale db path` — where the database lives. A stub until
-//! `gale-store` lands: it resolves the path, it doesn't open or
-//! create the file.
+//! `gale db path` — print where the database lives without creating or opening it.
 
 use std::fmt;
 use std::path::PathBuf;

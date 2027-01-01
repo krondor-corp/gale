@@ -3,7 +3,7 @@
 //! Crate layout:
 //!
 //! - [`cli`] — clap args + `Op` trait + per-command ops + UI helpers
-//! - [`context`] — path resolution (`$GALE_HOME`, the database file)
+//! - [`context`] — path resolution (`$GALE_HOME`, the database file) and store opening
 //! - [`version`] — `BuildInfo` populated by `build.rs`
 //!
 //! The `command_enum!` macro at the crate root is exported from
@@ -16,8 +16,14 @@ pub mod version;
 use crate::cli::ops;
 
 crate::command_enum! {
-    /// Inspect the SQLite knowledge graph.
+    /// Manage and inspect the SQLite knowledge graph database.
     #[command(subcommand)] (Db, ops::Db),
+    /// Inspect the trait knowledge graph.
+    #[command(subcommand)] (Graph, ops::Graph),
+    /// Ingest nodes, edges and attributes from a JSONL file.
+    (Ingest, ops::Ingest),
+    /// Set, unset or inspect traits on a node.
+    #[command(subcommand)] (Trait, ops::Trait),
     /// Show version and build information.
     (Version, ops::Version),
 }
