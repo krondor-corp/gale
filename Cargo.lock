@@ -930,6 +930,8 @@ dependencies = [
  "clap",
  "dirs 5.0.1",
  "gale-doe",
+ "gale-engine",
+ "gale-match",
  "gale-seed",
  "gale-semantic",
  "gale-store",
