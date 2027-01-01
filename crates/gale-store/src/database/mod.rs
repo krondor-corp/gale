@@ -61,11 +61,14 @@ impl Database {
         Ok(mode)
     }
 
-    pub(crate) fn conn(&self) -> &Connection {
+    /// Borrow the underlying SQLite connection (used by extension crates such
+    /// as `gale-semantic` that share the same SQLite database file).
+    pub fn conn(&self) -> &Connection {
         &self.conn
     }
 
-    pub(crate) fn conn_mut(&mut self) -> &mut Connection {
+    /// Mutably borrow the underlying SQLite connection.
+    pub fn conn_mut(&mut self) -> &mut Connection {
         &mut self.conn
     }
 }

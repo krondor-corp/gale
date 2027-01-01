@@ -22,12 +22,17 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+default = []
+fastembed = ["gale-semantic/fastembed"]
+
 [dependencies]
 async-trait = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 dirs = { workspace = true }
 gale-doe = { path = "../gale-doe" }
+gale-semantic = { path = "../gale-semantic" }
 gale-store = { path = "../gale-store" }
 owo-colors = { workspace = true }
 serde = { workspace = true }

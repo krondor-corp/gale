@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. `gale-store` keeps the time-versioned SQLite trait graph; `gale-engine` implements many-to-one deferred acceptance with stability checks and diffs; `gale-doe` models NYC DOE certifications, license areas, vacancies, preferences, data-driven eligibility rules, and `--schema doe` validation; the CLI supports `db init|path`, `ingest [--schema doe]`, `trait set|unset|show`, and `graph show`. The semantic layer and matching commands come next.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed` and `similar`. Matching commands (`gale match`) and mock data (`gale seed`) come next.
 
 ## Install
 
@@ -24,6 +24,8 @@ gale trait set alice years_experience --value 5 # set a scalar attribute
 gale trait unset alice prefers ps-11            # close an open trait without deleting
 gale trait show alice [--history]               # show a node's traits (or full history)
 gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (current or as-of)
+gale embed [--all|--since <rev>]                # embed free-text traits into sqlite-vec
+gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings + graph Jaccard)
 ```
 
 `GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
@@ -34,6 +36,7 @@ gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (cu
 |-------|------------|
 | `gale-cli` | The `gale` binary |
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
+| `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 

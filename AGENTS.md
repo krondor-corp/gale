@@ -27,6 +27,7 @@ cargo run --bin gale -- --help # Run the CLI
 crates/
 ├── gale-cli/      # The `gale` binary: clap args, Op pattern, ui, --plain JSON
 ├── gale-engine/   # Pure Gale–Shapley (deferred acceptance) matching. No IO
+├── gale-semantic/ # Semantic embeddings (`sqlite-vec`), embedders, semantic + graph similarity
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 └── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
 
@@ -35,7 +36,7 @@ scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
+`gale-store` implements the time-versioned SQLite trait graph and JSONL ingest (with an optional domain-agnostic `IngestValidator` hook). `gale-semantic` adds `sqlite-vec` embeddings over free-text traits (deterministic hash embedder by default; local `fastembed` behind `--features fastembed`) and graph-derived Jaccard similarity. `gale-engine` implements pure many-to-one deferred acceptance with stability checks and diffs. `gale-doe` models the NYC DOE teacher-hiring domain: vendored NYC schools and NYSED certificate titles (`gale_doe::data`), typed applicants/schools/vacancies/preferences, data-driven hard eligibility rules (`data/doe/license_rules.csv`, `gale_doe::eligible`), and the `DoeSchema` validator for `gale ingest --schema doe`.
 
 ## CLI
 
@@ -45,6 +46,8 @@ docs/              # Contributor/agent documentation
 - `gale ingest <file.jsonl> [--schema doe]` — ingest nodes, edges, and attributes as one revision, idempotent on `external_id`, optionally validated against the NYC DOE vocabulary
 - `gale trait set|unset|show <node> …` — set, close, or inspect edge traits and scalar attributes on a node
 - `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
+- `gale embed [--all|--since <rev>]` — embed free-text node attributes into `sqlite-vec` (preserving historical vectors for as-of queries)
+- `gale similar <node> [--kind vacancy] [-k 10]` — find similar nodes by semantic embeddings and shared typed graph neighbors
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation

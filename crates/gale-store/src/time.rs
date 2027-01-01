@@ -9,12 +9,12 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use crate::error::StoreError;
 
 /// Format a UTC timestamp into canonical fixed-width RFC 3339.
-pub(crate) fn format_timestamp(ts: DateTime<Utc>) -> String {
+pub fn format_timestamp(ts: DateTime<Utc>) -> String {
     ts.to_rfc3339_opts(SecondsFormat::Nanos, true)
 }
 
 /// Parse a timestamp stored in SQLite back into `DateTime<Utc>`.
-pub(crate) fn parse_timestamp(raw: &str) -> Result<DateTime<Utc>, StoreError> {
+pub fn parse_timestamp(raw: &str) -> Result<DateTime<Utc>, StoreError> {
     DateTime::parse_from_rfc3339(raw)
         .map(|dt| dt.with_timezone(&Utc))
         .map_err(|source| StoreError::CorruptTimestamp {

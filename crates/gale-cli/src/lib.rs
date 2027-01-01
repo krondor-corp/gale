@@ -18,10 +18,14 @@ use crate::cli::ops;
 crate::command_enum! {
     /// Manage and inspect the SQLite knowledge graph database.
     #[command(subcommand)] (Db, ops::Db),
+    /// Embed free-text node attributes into the sqlite-vec semantic index.
+    (Embed, ops::Embed),
     /// Inspect the trait knowledge graph.
     #[command(subcommand)] (Graph, ops::Graph),
     /// Ingest nodes, edges and attributes from a JSONL file.
     (Ingest, ops::Ingest),
+    /// Find nodes most similar to a node by semantic embeddings and shared graph neighbors.
+    (Similar, ops::Similar),
     /// Set, unset or inspect traits on a node.
     #[command(subcommand)] (Trait, ops::Trait),
     /// Show version and build information.

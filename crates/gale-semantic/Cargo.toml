@@ -1,0 +1,40 @@
+[package]
+name = "gale-semantic"
+version = "0.1.0"
+edition.workspace = true
+repository.workspace = true
+description = "Gale semantic layer: sqlite-vec embeddings, pluggable embedders, and semantic + graph similarity."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_semantic"
+path = "src/lib.rs"
+
+[features]
+default = []
+fastembed = ["dep:fastembed"]
+
+# `sqlite-vec` registration via `sqlite3_auto_extension` requires one audited
+# FFI `unsafe` block in `src/vec_ext.rs`. Keeping `unsafe_code = "deny"` here
+# lets every other workspace crate retain strict `unsafe_code = "forbid"`.
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[dependencies]
+chrono = { workspace = true }
+fastembed = { workspace = true, optional = true }
+gale-store = { path = "../gale-store" }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlite-vec = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

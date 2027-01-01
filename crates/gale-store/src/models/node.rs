@@ -74,31 +74,42 @@ impl Node {
         as_of: Option<DateTime<Utc>>,
         db: &Database,
     ) -> Result<Vec<Self>, StoreError> {
+        Self::list_by_kind_as_of(None, as_of, db)
+    }
+
+    /// List nodes optionally filtered by `kind`, existing as of `as_of`
+    /// (or all matching nodes when `None`), ordered by `id`.
+    pub fn list_by_kind_as_of(
+        kind: Option<&NodeKind>,
+        as_of: Option<DateTime<Utc>>,
+        db: &Database,
+    ) -> Result<Vec<Self>, StoreError> {
+        let mut sql = String::from(
+            "SELECT id, kind, external_id, label, created_at, created_revision
+             FROM nodes",
+        );
+        let mut clauses: Vec<String> = Vec::new();
+        let mut param_values: Vec<rusqlite::types::Value> = Vec::new();
+
+        if let Some(k) = kind {
+            param_values.push(k.as_str().to_string().into());
+            clauses.push(format!("kind = ?{}", param_values.len()));
+        }
+        if let Some(ts) = as_of {
+            param_values.push(format_timestamp(ts).into());
+            clauses.push(format!("created_at <= ?{}", param_values.len()));
+        }
+        if !clauses.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&clauses.join(" AND "));
+        }
+        sql.push_str(" ORDER BY id ASC");
+
+        let mut stmt = db.conn().prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(param_values), row_to_node)?;
         let mut out = Vec::new();
-        match as_of {
-            Some(ts) => {
-                let mut stmt = db.conn().prepare(
-                    "SELECT id, kind, external_id, label, created_at, created_revision
-                     FROM nodes
-                     WHERE created_at <= ?1
-                     ORDER BY id ASC",
-                )?;
-                let rows = stmt.query_map(params![format_timestamp(ts)], row_to_node)?;
-                for row in rows {
-                    out.push(row??);
-                }
-            }
-            None => {
-                let mut stmt = db.conn().prepare(
-                    "SELECT id, kind, external_id, label, created_at, created_revision
-                     FROM nodes
-                     ORDER BY id ASC",
-                )?;
-                let rows = stmt.query_map([], row_to_node)?;
-                for row in rows {
-                    out.push(row??);
-                }
-            }
+        for row in rows {
+            out.push(row??);
         }
         Ok(out)
     }

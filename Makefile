@@ -1,7 +1,7 @@
 ARGS ?=
-# Feature selection for test/check/lint. CI can override it
-# (e.g. --no-default-features) once crates grow features.
-CARGO_FEATURES ?= --all-features
+# Feature selection for test/check/lint. Defaults to default features;
+# pass CARGO_FEATURES=--all-features to include optional features (e.g. `fastembed`).
+CARGO_FEATURES ?=
 
 .PHONY: help
 help: ## Show this help message
