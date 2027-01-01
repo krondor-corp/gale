@@ -174,12 +174,15 @@ and rolls back the entire batch.
 
 - **`applicant`:** `status`, `clearance`, `years_experience`, `seniority_years`,
   `tenured`, `principal_release`, `resigned_on`, `statement`,
-  `max_commute_minutes`
+  `max_commute_minutes`, `applicant_statement` (free text), `home_district`,
+  `home_borough`, `lat`, `lon` (home location)
 - **`school`:** `dbn`, `district`, `borough`, `grade_band`, `school_type`,
-  `hard_to_staff`, `shortage_areas`
+  `hard_to_staff`, `shortage_areas`, `school_need` (free text), `enrolment`,
+  `need_index` (Economic Need Index, `0..=1`), `lat`, `lon`
 - **`vacancy`:** `license_area`, `setting`, `subject`, `grade_span`,
   `bilingual_language`, `seats`, `posting_start`, `posting_end`,
-  `open_market_start`, `open_market_end`, `description`
+  `open_market_start`, `open_market_end`, `description`, `vacancy_description`
+  (free text)
 - **`certificate`:** `code`, `grade_span`, `area`
 - **`extension`:** `code`, `kind`, `grade_span`
 - **`license_area`:** `shortage_area`
