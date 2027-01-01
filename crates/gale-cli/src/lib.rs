@@ -16,8 +16,6 @@ pub mod version;
 use crate::cli::ops;
 
 crate::command_enum! {
-    /// Fill the market two ways, deferred acceptance and a random draw among the qualified, and measure both.
-    (Compare, ops::Compare),
     /// Manage and inspect the SQLite knowledge graph database.
     #[command(subcommand)] (Db, ops::Db),
     /// Compare two runs: who moved, and which trait changes plausibly caused it.
@@ -30,6 +28,8 @@ crate::command_enum! {
     (Ingest, ops::Ingest),
     /// Build preferences from the graph, run deferred acceptance, and store the run.
     (Match, ops::Match),
+    /// Show the whole pool and its match: profiles, both sides' ranked lists, placements and rounds.
+    (Pool, ops::Pool),
     /// List and show stored match runs.
     #[command(subcommand)] (Runs, ops::Runs),
     /// Generate deterministic mock data.

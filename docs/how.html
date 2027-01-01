@@ -124,12 +124,8 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .figures { max-width: 48rem; }
 
 /* Playground */
-.scoreboard { max-width: 52rem; }
-.scoreboard td.num { font-weight: 600; }
 .mark { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0 0.35rem; border: 1px solid var(--rule); border-radius: 2px; margin-right: 0.25rem; white-space: nowrap; }
 .mark.da { border-color: var(--s1); color: var(--s1); }
-.mark.rnd { border-color: var(--muted); color: var(--muted); }
-.mark.better { border-color: var(--s2); color: var(--s2); }
 tr.selected td { background: var(--faint); }
 .detail { max-height: 46rem; overflow-y: auto; }
 .detail td { white-space: normal; }
@@ -151,7 +147,6 @@ tr.selected td { background: var(--faint); }
 .map .boro-name { fill: var(--muted); font-size: 12px; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--faint); stroke-width: 4; stroke-linejoin: round; }
 .map .trip { stroke: var(--s1); stroke-width: 1.5; stroke-linecap: round; opacity: 0.5; }
 .map .trip.on { stroke-width: 3; opacity: 1; }
-.map .rather { stroke: var(--s2); stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
 .map .home { fill: var(--muted); stroke: var(--card); stroke-width: 1; cursor: pointer; }
 .map .home.unplaced { fill: var(--card); stroke: var(--muted); }
 .map .home.on { fill: var(--ink); stroke: var(--card); stroke-width: 2; }

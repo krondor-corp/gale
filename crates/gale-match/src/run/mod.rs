@@ -109,10 +109,7 @@ fn prepare(store: &Database, request: &MatchRequest) -> Result<Prepared, MatchEr
     })
 }
 
-pub(crate) fn stability(
-    market: &Market,
-    result: Result<(), Vec<gale_engine::BlockingPair>>,
-) -> Stability {
+fn stability(market: &Market, result: Result<(), Vec<gale_engine::BlockingPair>>) -> Stability {
     let blocking_pairs: Vec<BlockingPairRef> = result
         .err()
         .unwrap_or_default()

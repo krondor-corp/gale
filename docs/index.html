@@ -124,12 +124,8 @@ th[aria-sort="descending"]::after { content: " ↓"; }
 .figures { max-width: 48rem; }
 
 /* Playground */
-.scoreboard { max-width: 52rem; }
-.scoreboard td.num { font-weight: 600; }
 .mark { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0 0.35rem; border: 1px solid var(--rule); border-radius: 2px; margin-right: 0.25rem; white-space: nowrap; }
 .mark.da { border-color: var(--s1); color: var(--s1); }
-.mark.rnd { border-color: var(--muted); color: var(--muted); }
-.mark.better { border-color: var(--s2); color: var(--s2); }
 tr.selected td { background: var(--faint); }
 .detail { max-height: 46rem; overflow-y: auto; }
 .detail td { white-space: normal; }
@@ -151,7 +147,6 @@ tr.selected td { background: var(--faint); }
 .map .boro-name { fill: var(--muted); font-size: 12px; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--faint); stroke-width: 4; stroke-linejoin: round; }
 .map .trip { stroke: var(--s1); stroke-width: 1.5; stroke-linecap: round; opacity: 0.5; }
 .map .trip.on { stroke-width: 3; opacity: 1; }
-.map .rather { stroke: var(--s2); stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
 .map .home { fill: var(--muted); stroke: var(--card); stroke-width: 1; cursor: pointer; }
 .map .home.unplaced { fill: var(--card); stroke: var(--muted); }
 .map .home.on { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
@@ -211,15 +206,15 @@ tr.selected td { background: var(--faint); }
 </div>
 
 <h2>What it does not do</h2>
-<p>It does not fill more seats than hiring at random from qualified teachers. It fills about the same number, with people who are more likely to stay. Everything shown here runs on mock data; testing it on real hiring records is the next step.</p>
+<p>It cannot fill a seat nobody is qualified for, and it does not decide for anyone. Everything shown here runs on mock data. Whether these placements last longer than today's is what testing on real hiring records would show; that is the next step.</p>
 
 <div class="grid2">
-  <div class="card"><h3 style="margin-top:0"><a href="playground.html">Try it →</a></h3><p class="small muted" style="margin:0">See a mock hiring pool on a map of the city, matched and at random, side by side.</p></div>
+  <div class="card"><h3 style="margin-top:0"><a href="playground.html">Try it →</a></h3><p class="small muted" style="margin:0">Watch a mock hiring pool get matched on a map of the city, and look at anyone's profile and preferences.</p></div>
   <div class="card"><h3 style="margin-top:0"><a href="how.html">How →</a></h3><p class="small muted" style="margin:0">Four teachers and three schools, one step at a time.</p></div>
 </div>
 </main>
 <footer class="site"><div>Mock data: synthetic teachers, real NYC schools. Results are illustrative, not findings.</div></footer>
-<script type="application/json" id="data-headline">{"teachers":150,"seats":120,"matched":{"matched":67,"first_choice":40,"mean_applicant_rank":2.2388059701492535,"mean_vacancy_rank":3.985074626865672,"mean_distance_km":7.0508900070293885,"blocking_pairs":0,"applicants_with_a_better_offer":0},"random":{"matched":65,"first_choice":14,"mean_applicant_rank":6.138461538461539,"mean_vacancy_rank":7.938461538461539,"mean_distance_km":13.120403952394096,"blocking_pairs":382,"applicants_with_a_better_offer":69}}</script>
+<script type="application/json" id="data-headline">{"teachers":150,"seats":120,"quality":{"matched":67,"first_choice":40,"mean_applicant_rank":2.2388059701492535,"mean_vacancy_rank":3.985074626865672,"mean_distance_km":7.0508900070293885,"blocking_pairs":0}}</script>
 <script type="module">
 // The home page's headline numbers, read from a prepared comparison so they
 // are never out of step with the "Try it" page.
@@ -230,22 +225,22 @@ async function data(name) {
   return embedded ? JSON.parse(embedded.textContent) : (await fetch(`${name}.json`)).json();
 }
 const c = await data("headline");
-const [m, r] = [c.matched, c.random];
+const q = c.quality;
 const miles = (km) => (km * 0.621371).toFixed(1);
 const tiles = [
-  [m.first_choice, r.first_choice, "teachers placed at their first choice"],
-  [`${miles(m.mean_distance_km)} mi`, `${miles(r.mean_distance_km)} mi`, "average trip from home to school"],
-  [m.applicants_with_a_better_offer, r.applicants_with_a_better_offer, "teachers with a better offer waiting elsewhere"],
+  [q.first_choice, ` of ${q.matched}`, "placed teachers got their first choice"],
+  [`${miles(q.mean_distance_km)} mi`, "", "average trip from home to school"],
+  [q.blocking_pairs, "", "teachers who would rather be at a school that would rather have them"],
 ];
 document.getElementById("headline").replaceChildren(
-  ...tiles.map(([ours, random, what]) => {
+  ...tiles.map(([value, of, what]) => {
     const tile = document.createElement("div");
     tile.className = "tile";
     const v = document.createElement("div");
     v.className = "v";
-    const vs = document.createElement("small");
-    vs.textContent = ` vs ${random} at random`;
-    v.append(String(ours), vs);
+    const small = document.createElement("small");
+    small.textContent = of;
+    v.append(String(value), small);
     const k = document.createElement("div");
     k.className = "k";
     k.textContent = what;
@@ -253,7 +248,7 @@ document.getElementById("headline").replaceChildren(
     return tile;
   }));
 document.getElementById("headline-note").textContent =
-  `A mock pool of ${c.teachers} teachers and ${c.seats} seats in real NYC schools. Matched placed ${m.matched} teachers; filling seats at random from qualified teachers placed ${r.matched}.`;
+  `From a mock pool of ${c.teachers} teachers and ${c.seats} seats in real NYC schools, ${q.matched} placed.`;
 </script>
 </body>
 </html>

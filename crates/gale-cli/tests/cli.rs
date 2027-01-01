@@ -39,7 +39,7 @@ fn alice_asks_for_help_and_sees_every_command() {
     let help = stdout(&out);
     for needle in [
         "version", "db", "ingest", "trait", "graph", "seed", "match", "runs", "explain", "diff",
-        "watch", "compare", "--plain",
+        "watch", "pool", "--plain",
     ] {
         assert!(help.contains(needle), "help is missing {needle}:\n{help}");
     }
@@ -497,7 +497,7 @@ fn alice_writes_the_nobody_licensed_scenario_and_the_match_leaves_its_seat_open(
 }
 
 #[test]
-fn dana_compares_matching_with_a_random_draw_on_two_seats_and_three_teachers() {
+fn dana_looks_at_the_whole_pool_of_two_seats_and_three_teachers() {
     let home = tempfile::tempdir().unwrap();
     let h = home.path();
 
@@ -523,38 +523,33 @@ fn dana_compares_matching_with_a_random_draw_on_two_seats_and_three_teachers() {
     );
     assert!(ingest.status.success());
 
-    // --- Matching seats Alice and Bob, and nobody would rather move ---
-    let c = plain(h, &["compare"]);
-    let matched = &c["deferred_acceptance"];
-    assert_eq!(matched["quality"]["matched"], 2);
-    assert_eq!(matched["quality"]["blocking_pairs"], 0);
-    assert_eq!(matched["placements"][2]["applicant"], "app:carol");
-    assert!(matched["placements"][2]["vacancy"].is_null());
+    // --- Alice and Bob are seated, Carol is not, and nobody would rather move ---
+    let pool = plain(h, &["pool"]);
+    assert_eq!(pool["quality"]["matched"], 2);
+    assert_eq!(pool["quality"]["blocking_pairs"], 0);
+    assert_eq!(pool["placements"][2]["applicant"], "app:carol");
+    assert!(pool["placements"][2]["vacancy"].is_null());
 
-    // --- A random draw also fills both seats, whoever it picks ---
-    for seed in ["0", "1", "2", "3"] {
-        let c = plain(h, &["compare", "--seed", seed]);
-        let random = &c["random"];
-        assert_eq!(random["quality"]["matched"], 2);
-        // It leaves a blocking pair exactly when it seats Carol: P.S. 11
-        // would rather have whoever she displaced.
-        let carol_seated = !random["placements"][2]["vacancy"].is_null();
-        let blocking = random["quality"]["blocking_pairs"].as_u64().unwrap();
-        assert_eq!(blocking > 0, carol_seated, "seed {seed}");
-    }
+    // --- Everything a reader might look at is there ---
+    assert_eq!(pool["applicants"][0]["profile"]["years_experience"], 10);
+    assert_eq!(pool["vacancies"][0]["list"].as_array().unwrap().len(), 3);
+    assert_eq!(pool["vacancies"][0]["posting"]["seats"], 2);
+    // One round: all three ask for the only seat there is, and Carol is turned away.
+    assert_eq!(pool["rounds"].as_array().unwrap().len(), 1);
+    assert_eq!(pool["rounds"][0]["asked"], 3);
+    assert_eq!(pool["rounds"][0]["turned_away"], 1);
 
-    // --- The styled table names both outcomes ---
-    let text = stdout(&gale(h, &["compare"]));
+    // --- The styled summary names the measures ---
+    let text = stdout(&gale(h, &["pool"]));
     for needle in [
-        "matched",
-        "random",
-        "blocking pairs",
         "3 applicants, 2 seats",
+        "applicants placed",
+        "blocking pairs",
     ] {
         assert!(text.contains(needle), "missing {needle}:\n{text}");
     }
 
-    // Comparing does not store a run.
+    // Looking at the pool does not store a run.
     assert_eq!(
         plain(h, &["runs", "list"])["runs"]
             .as_array()

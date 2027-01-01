@@ -1,27 +1,18 @@
-//! Comparing two ways to fill the same market: deferred acceptance on both
-//! sides' preferences, and a random draw among the qualified.
+//! The whole pinned pool and its match, in one value a reader can explore:
+//! every applicant and vacancy with its profile and ranked list, where
+//! everyone was placed, how the match formed round by round, and how good
+//! it is by both sides' preferences.
 //!
-//! Both read the same pinned graph and the same hard eligibility rules. The
-//! random draw ignores preferences; it is what "anyone qualified will do"
-//! looks like. Each outcome is then measured against the preferences: how
-//! many got their first choice, how far down their lists each side went, and
-//! how many blocking pairs it leaves (an applicant and a vacancy who would
-//! both rather have each other).
-//!
-//! Lists are not truncated here, so the two outcomes are judged on every
-//! eligible pair. Nothing is stored.
+//! Lists are not truncated here, so the match is judged on every eligible
+//! pair. Nothing is stored; `gale match` is the stored run.
 
-mod baseline;
 mod rounds;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
-
 use gale_doe::{Applicant, GeoPoint, Market, SchoolProfile, Vacancy};
 use gale_engine::{
-    deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Instance, Matching,
-    Proposer,
+    deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Matching, Proposer,
 };
 use gale_store::{Database, ExternalId};
 use serde::{Deserialize, Serialize};
@@ -30,17 +21,16 @@ use crate::build::{BuildOptions, Preferences, Ranked, Score};
 use crate::error::MatchError;
 use crate::pin::{AsOf, Pin};
 use crate::policy::MatchPolicy;
-use crate::run::{stability, BlockingPairRef};
 use crate::summary::{applicant_rank, vacancy_rank};
 
 pub use rounds::{Hold, Round};
 
-/// What to compare.
+/// Which pool to read, and how to rank it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CompareRequest {
+pub struct PoolRequest {
     pub as_of: AsOf,
     pub policy: MatchPolicy,
-    /// Seeds the tie-breaking lottery and the random draw.
+    /// Seeds the tie-breaking lottery.
     pub seed: u64,
 }
 
@@ -53,7 +43,7 @@ pub struct Choice {
 
 /// An applicant and every vacancy they are eligible for, best first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ComparedApplicant {
+pub struct PoolApplicant {
     pub id: ExternalId,
     pub label: String,
     /// Where the applicant lives, when the graph says.
@@ -67,7 +57,7 @@ pub struct ComparedApplicant {
 
 /// A vacancy and every applicant eligible for it, best first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ComparedVacancy {
+pub struct PoolVacancy {
     pub id: ExternalId,
     pub label: String,
     pub school: String,
@@ -103,7 +93,7 @@ pub struct Placement {
     pub distance_km: Option<f64>,
 }
 
-/// How good an outcome is, measured against both sides' preferences.
+/// How good the match is, measured against both sides' preferences.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Quality {
     pub matched: usize,
@@ -115,43 +105,29 @@ pub struct Quality {
     /// applicants whose home and school locations are both known.
     pub mean_distance_km: Option<f64>,
     /// Pairs who would both rather have each other than what they got.
+    /// Deferred acceptance leaves none; this is the check that it did.
     pub blocking_pairs: usize,
-    /// Applicants in at least one blocking pair: each has somewhere better
-    /// to go that would take them.
-    pub applicants_with_a_better_offer: usize,
 }
 
-/// One way of filling the market, and how it measures up.
+/// A pinned pool, matched by applicant-proposing deferred acceptance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Outcome {
-    pub quality: Quality,
-    /// Per applicant, in market order.
-    pub placements: Vec<Placement>,
-    pub blocking_pairs: Vec<BlockingPairRef>,
-    /// How the outcome came about, step by step: rounds of deferred
-    /// acceptance, or the random draw's turns. Replaying every round's
-    /// moves gives `placements`.
-    pub rounds: Vec<Round>,
-}
-
-/// The same market filled two ways.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Comparison {
+pub struct Pool {
     pub pin: Pin,
     pub policy: String,
     pub seed: u64,
     pub seats: u64,
-    pub applicants: Vec<ComparedApplicant>,
-    pub vacancies: Vec<ComparedVacancy>,
-    /// Applicant-proposing deferred acceptance on both sides' lists.
-    pub deferred_acceptance: Outcome,
-    /// Applicants in lottery order, each taking a random open seat among the
-    /// vacancies they are eligible for.
-    pub random: Outcome,
+    pub applicants: Vec<PoolApplicant>,
+    pub vacancies: Vec<PoolVacancy>,
+    pub quality: Quality,
+    /// Per applicant, in market order.
+    pub placements: Vec<Placement>,
+    /// How the match formed, round by round. Replaying every round's moves
+    /// gives `placements`.
+    pub rounds: Vec<Round>,
 }
 
-/// Fill the market pinned by `request` both ways and measure each.
-pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison, MatchError> {
+/// Read the pool pinned by `request`, match it and measure the match.
+pub fn pool(store: &Database, request: &PoolRequest) -> Result<Pool, MatchError> {
     let pin = Pin::resolve(request.as_of, store)?;
     let market = Market::from_snapshot(&pin.snapshot(store)?);
     let options = BuildOptions {
@@ -160,18 +136,13 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
     };
     let prefs = Preferences::build(&market, &request.policy, options, pin.hiring_date());
     let instance = prefs.instance(&market);
-
-    let stable = deferred_acceptance_with_trace(&instance, Proposer::Applicants)?;
-    let turns = baseline::random_among_eligible(&market, &prefs, request.seed);
-    let mut assigned = vec![None; market.applicants.len()];
-    for &(i, pick) in &turns {
-        assigned[i] = pick.map(|j| EmployerId::new(j as u32));
-    }
-    let drawn = Matching::from_assignments(&instance, assigned)?;
+    let matching = deferred_acceptance_with_trace(&instance, Proposer::Applicants)?;
+    let placements = placements(&market, &prefs, &matching);
+    let blocking_pairs = is_stable(&instance, &matching).err().map_or(0, |b| b.len());
 
     let vacancy_id = |j: usize| market.vacancies[j].node.external_id.clone();
     let applicant_id = |i: usize| market.applicants[i].node.external_id.clone();
-    Ok(Comparison {
+    Ok(Pool {
         pin,
         policy: request.policy.name.clone(),
         seed: request.seed,
@@ -180,7 +151,7 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
             .applicants
             .iter()
             .zip(&prefs.applicants)
-            .map(|(a, list)| ComparedApplicant {
+            .map(|(a, list)| PoolApplicant {
                 id: a.node.external_id.clone(),
                 label: a.node.label.clone(),
                 home: a.home,
@@ -194,7 +165,7 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
             .zip(&prefs.vacancies)
             .map(|(v, list)| {
                 let school = market.school_of(v);
-                ComparedVacancy {
+                PoolVacancy {
                     id: v.node.external_id.clone(),
                     label: v.node.label.clone(),
                     school: school.node.label.clone(),
@@ -210,20 +181,19 @@ pub fn compare(store: &Database, request: &CompareRequest) -> Result<Comparison,
                 }
             })
             .collect(),
-        deferred_acceptance: outcome(
-            &market,
-            &prefs,
-            &instance,
-            &stable,
-            rounds::of_trace(&market, stable.trace().unwrap_or_default()),
-        ),
-        random: outcome(
-            &market,
-            &prefs,
-            &instance,
-            &drawn,
-            rounds::of_turns(&market, &turns),
-        ),
+        quality: Quality {
+            matched: matching.matched_count(),
+            first_choice: placements
+                .iter()
+                .filter(|p| p.applicant_rank == Some(1))
+                .count(),
+            mean_applicant_rank: mean(ranks(&placements, |p| p.applicant_rank)),
+            mean_vacancy_rank: mean(ranks(&placements, |p| p.vacancy_rank)),
+            mean_distance_km: mean(placements.iter().filter_map(|p| p.distance_km)),
+            blocking_pairs,
+        },
+        placements,
+        rounds: rounds::of_trace(&market, matching.trace().unwrap_or_default()),
     })
 }
 
@@ -236,15 +206,9 @@ fn choices(list: &[Ranked], id: impl Fn(usize) -> ExternalId) -> Vec<Choice> {
         .collect()
 }
 
-/// Measure `matching` against `prefs`.
-fn outcome(
-    market: &Market,
-    prefs: &Preferences,
-    instance: &Instance,
-    matching: &Matching,
-    rounds: Vec<Round>,
-) -> Outcome {
-    let placements: Vec<Placement> = market
+/// Where `matching` put each applicant, in market order.
+fn placements(market: &Market, prefs: &Preferences, matching: &Matching) -> Vec<Placement> {
+    market
         .applicants
         .iter()
         .enumerate()
@@ -263,27 +227,7 @@ fn outcome(
                 }),
             }
         })
-        .collect();
-    let blocking_pairs = stability(market, is_stable(instance, matching)).blocking_pairs;
-    let movers: BTreeSet<&ExternalId> = blocking_pairs.iter().map(|b| &b.applicant).collect();
-
-    Outcome {
-        quality: Quality {
-            matched: matching.matched_count(),
-            first_choice: placements
-                .iter()
-                .filter(|p| p.applicant_rank == Some(1))
-                .count(),
-            mean_applicant_rank: mean(ranks(&placements, |p| p.applicant_rank)),
-            mean_vacancy_rank: mean(ranks(&placements, |p| p.vacancy_rank)),
-            mean_distance_km: mean(placements.iter().filter_map(|p| p.distance_km)),
-            blocking_pairs: blocking_pairs.len(),
-            applicants_with_a_better_offer: movers.len(),
-        },
-        placements,
-        blocking_pairs,
-        rounds,
-    }
+        .collect()
 }
 
 fn ranks<'a>(

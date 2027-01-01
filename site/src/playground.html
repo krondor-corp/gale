@@ -22,22 +22,12 @@
 <main>
 <h1>Try it</h1>
 <p><span class="tag">Mock data only, not real teachers or openings</span></p>
-<p class="lede">One hiring pool, filled two ways. <strong>Matched</strong> uses what teachers and schools want. <strong>Random</strong> gives each teacher any open seat they are qualified for.</p>
-
-<div class="filters">
-  <div class="seg" role="group" aria-label="Which result to show">
-    <button type="button" data-outcome="deferred_acceptance" aria-pressed="true">Matched</button>
-    <button type="button" data-outcome="random" aria-pressed="false">Random</button>
-  </div>
-</div>
+<p class="lede">A hiring pool on a map of the city. Each line joins a teacher's home to the school they were placed at. Press Play to watch the match form, or click anyone to see their profile and preferences.</p>
 <p id="setup" class="status-line"></p>
 
-<table id="scoreboard" class="scoreboard">
-  <thead><tr><th></th><th class="num">Matched</th><th class="num">Random</th><th></th></tr></thead>
-  <tbody></tbody>
-</table>
+<div class="tiles" id="results"></div>
 
-<h2 id="board-title">Who went where</h2>
+<h2>Who went where</h2>
 <div class="walk-controls">
   <button type="button" id="start">⏮ Start</button>
   <button type="button" id="back">◀ Back</button>
@@ -50,7 +40,6 @@
     <svg id="map" viewBox="0 0 640 560" role="img" aria-labelledby="map-title"><title id="map-title">Teachers' homes joined to the schools they were placed at, on a map of New York City</title></svg>
     <div class="key">
       <span><i style="--c: var(--s1)"></i>home to school</span>
-      <span><i class="dash" style="--c: var(--s2)"></i>school they would rather have</span>
       <span><b class="sq"></b>school hiring</span>
       <span><b class="dot"></b>teacher's home</span>
       <span><b class="dot hollow"></b>not placed</span>
@@ -62,10 +51,10 @@
 <div class="grid2">
   <div>
     <h3>Teachers</h3>
-    <p class="small muted"><span class="mark better">better offer</span> would rather be at another school that would rather have them.</p>
+    <p class="small muted">Every teacher in the pool, and where they were placed.</p>
     <div class="table-wrap">
       <table id="applicants">
-        <thead><tr><th>Teacher</th><th>Placed at</th><th class="num" title="Where this seat sits on the teacher's list">Their choice</th><th></th></tr></thead>
+        <thead><tr><th>Teacher</th><th>Placed at</th><th class="num" title="Where this seat sits on the teacher's list">Their choice</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>

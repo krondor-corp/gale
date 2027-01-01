@@ -1,16 +1,15 @@
 // The "Try it" page: one prepared hiring pool (`pool.json`, written by
-// `gale --plain compare` through site/scripts/playground.sh), shown on a map
-// of the city and replayed step by step. Nothing is computed here except
+// `gale --plain pool` through site/scripts/playground.sh), shown on a map
+// of the city and replayed round by round. Nothing is computed here except
 // lookups over the exported JSON and replaying its rounds.
 
-const OUTCOMES = { deferred_acceptance: "Matched", random: "Random" };
 const SVG = "http://www.w3.org/2000/svg";
 const miles = (km) => (km === null || km === undefined ? "–" : `${(km * 0.621371).toFixed(1)} mi`);
-const MEASURES = [
-  ["Teachers placed", (q) => q.matched, "About the same either way."],
-  ["Got their first choice", (q) => q.first_choice, "The seat at the top of the teacher's own list."],
-  ["Average trip to school", (q) => miles(q.mean_distance_km), "Straight line from home."],
-  ["Have a better offer elsewhere", (q) => q.applicants_with_a_better_offer, "Would rather be at another school that would rather have them. Likely to leave."],
+const TILES = [
+  (q) => [q.matched, ` of ${pool.applicants.length}`, "teachers placed"],
+  (q) => [q.first_choice, ` of ${q.matched}`, "got their first choice"],
+  (q) => [miles(q.mean_distance_km), "", "average trip from home to school"],
+  (q) => [q.blocking_pairs, "", "teachers who would rather be at a school that would rather have them"],
 ];
 // Plain words for the terms of a score.
 const TERMS = {
@@ -19,7 +18,7 @@ const TERMS = {
   excessed: "priority hire", experience_years: "experience", bilingual_ext: "bilingual",
 };
 
-const state = { outcome: "deferred_acceptance", selected: null, step: 0, timer: null };
+const state = { selected: null, step: 0, timer: null };
 const $ = (id) => document.getElementById(id);
 
 function h(tag, props = {}, ...children) {
@@ -58,23 +57,17 @@ for (const a of pool.applicants) a.label = a.label.replace(/^Applicant 0*/, "Tea
 for (const v of pool.vacancies) v.label = `${subject(v.license_area)} at ${v.school}`;
 const label = (id) => byId.get(id).label;
 
-// Per outcome: lookups, and who is held where after each step.
-for (const key of Object.keys(OUTCOMES)) {
-  const o = pool[key];
-  o.placement = new Map(o.placements.map((p) => [p.applicant, p]));
-  o.holders = new Map(pool.vacancies.map((v) => [v.id, []]));
-  for (const p of o.placements) if (p.vacancy) o.holders.get(p.vacancy).push(p.applicant);
-  o.blocking = new Set(o.blocking_pairs.map((b) => `${b.applicant}>${b.vacancy}`));
-  o.movers = new Set(o.blocking_pairs.map((b) => b.applicant));
-  o.held = [new Map()];
-  for (const round of o.rounds) {
-    const next = new Map(o.held.at(-1));
-    for (const m of round.moves) m.vacancy ? next.set(m.applicant, m.vacancy) : next.delete(m.applicant);
-    o.held.push(next);
-  }
+// Lookups, and who is held where after each round.
+const placement = new Map(pool.placements.map((p) => [p.applicant, p]));
+const holders = new Map(pool.vacancies.map((v) => [v.id, []]));
+for (const p of pool.placements) if (p.vacancy) holders.get(p.vacancy).push(p.applicant);
+const heldAfter = [new Map()];
+for (const round of pool.rounds) {
+  const next = new Map(heldAfter.at(-1));
+  for (const m of round.moves) m.vacancy ? next.set(m.applicant, m.vacancy) : next.delete(m.applicant);
+  heldAfter.push(next);
 }
-const outcome = () => pool[state.outcome];
-const finished = () => state.step >= outcome().rounds.length;
+const finished = () => state.step >= pool.rounds.length;
 
 // --- The map ---------------------------------------------------------------
 
@@ -88,7 +81,7 @@ const offX = (W - (lon1 - lon0) * squash * scale) / 2;
 const xy = ({ lat, lon }) => [offX + (lon - lon0) * squash * scale, PAD + (lat1 - lat) * scale];
 const fix = (n) => n.toFixed(1);
 
-const layers = { land: s("g"), trips: s("g"), rather: s("g"), homes: s("g"), schools: s("g"), names: s("g") };
+const layers = { land: s("g"), trips: s("g"), homes: s("g"), schools: s("g"), names: s("g") };
 $("map").append(...Object.values(layers));
 for (const b of city.boroughs) {
   const d = b.rings.map((r) => "M" + r.map(([lon, lat]) => xy({ lat, lon }).map(fix).join(",")).join("L") + "Z").join("");
@@ -109,14 +102,13 @@ for (const v of pool.vacancies) {
 const schoolOf = (vacancyId) => { const v = byId.get(vacancyId); return v.location && schools.get(`${v.location.lat},${v.location.lon}`); };
 
 function renderMap() {
-  const o = outcome();
-  const held = o.held[state.step];
+  const held = heldAfter[state.step];
   const selected = byId.get(state.selected);
-  const moved = finished() ? new Set() : new Set((o.rounds[state.step - 1]?.moves ?? []).map((m) => m.applicant));
+  const moved = finished() ? new Set() : new Set((pool.rounds[state.step - 1]?.moves ?? []).map((m) => m.applicant));
   const on = (applicantId, vacancyId) =>
     selected && (isApplicant(selected) ? selected.id === applicantId : schoolOf(selected.id) === schoolOf(vacancyId));
 
-  const trips = [], homes = [], rather = [];
+  const trips = [], homes = [];
   for (const a of pool.applicants) {
     if (!a.home) continue;
     const [x, y] = xy(a.home);
@@ -131,13 +123,6 @@ function renderMap() {
       s("title", {}, `${a.label}${vacancy ? `: ${byId.get(vacancy).school}` : ": not placed"}`));
     dot.addEventListener("click", () => select(a.id));
     homes.push(dot);
-    // Where the selected teacher would rather be, once the result is final.
-    if (finished() && a.id === state.selected) {
-      for (const choice of a.list) {
-        const alt = o.blocking.has(`${a.id}>${choice.id}`) && schoolOf(choice.id);
-        if (alt) rather.push(s("line", { class: "rather", x1: fix(x), y1: fix(y), x2: fix(alt.at[0]), y2: fix(alt.at[1]) }));
-      }
-    }
   }
   const squares = [...schools.values()].map((school) => {
     const seats = school.vacancies.reduce((t, id) => t + byId.get(id).seats, 0);
@@ -149,7 +134,6 @@ function renderMap() {
     return sq;
   });
   layers.trips.replaceChildren(...trips);
-  layers.rather.replaceChildren(...rather);
   layers.homes.replaceChildren(...homes);
   layers.schools.replaceChildren(...squares);
   $("map-figure").classList.toggle("dim", Boolean(selected));
@@ -158,20 +142,13 @@ function renderMap() {
 // --- Playback --------------------------------------------------------------
 
 function describeStep() {
-  const o = outcome();
-  const total = o.rounds.length;
-  const placed = o.held[state.step].size;
-  if (state.step === 0) return state.outcome === "random" ? "Teachers take turns in a random order." : "Every teacher is about to ask for their first choice.";
-  const r = o.rounds[state.step - 1];
-  if (state.outcome === "random") {
-    const who = r.moves[0];
-    const last = who ? `${label(who.applicant)} took a seat at ${byId.get(who.vacancy).school}.` : "The next teacher found every seat they qualify for taken.";
-    return finished() ? `Done in ${total} turns: ${placed} teachers placed, with no say in where.` : `Turn ${state.step} of ${total}. ${last} ${placed} placed so far.`;
-  }
-  const line = `${plural(r.asked, "teacher", "teachers")} asked, ${r.turned_away} turned away.`;
+  const total = pool.rounds.length;
+  const placed = heldAfter[state.step].size;
+  if (state.step === 0) return "Every teacher is about to ask for their first choice.";
+  const r = pool.rounds[state.step - 1];
   return finished()
     ? `Done in ${total} rounds: ${placed} teachers placed, and none would rather be anywhere that would have them.`
-    : `Round ${state.step} of ${total}. ${line} ${placed} held so far; anyone turned away asks their next choice.`;
+    : `Round ${state.step} of ${total}. ${plural(r.asked, "teacher", "teachers")} asked, ${r.turned_away} turned away. ${placed} held so far; anyone turned away asks their next choice.`;
 }
 
 function stop() {
@@ -179,14 +156,14 @@ function stop() {
   state.timer = null;
 }
 function go(step) {
-  state.step = Math.max(0, Math.min(outcome().rounds.length, step));
+  state.step = Math.max(0, Math.min(pool.rounds.length, step));
   if (finished()) stop();
   render();
 }
 function play() {
   if (state.timer) return stop(), render();
   if (finished()) state.step = 0;
-  state.timer = setInterval(() => go(state.step + 1), state.outcome === "random" ? 70 : 900);
+  state.timer = setInterval(() => go(state.step + 1), 900);
   go(state.step + 1);
 }
 
@@ -200,34 +177,34 @@ function link(id) {
   return h("a", { href: "#", textContent: label(id), onclick: (e) => (e.preventDefault(), select(id)) });
 }
 
-function renderScoreboard() {
-  const [m, r] = [pool.deferred_acceptance.quality, pool.random.quality];
-  $("scoreboard").tBodies[0].replaceChildren(
-    ...MEASURES.map(([name, value, meaning]) =>
-      h("tr", {}, h("td", { textContent: name }), h("td", { className: "num", textContent: value(m) }),
-        h("td", { className: "num", textContent: value(r) }), h("td", { className: "muted", textContent: meaning }))));
+function renderTiles() {
+  $("results").replaceChildren(
+    ...TILES.map((tile) => {
+      const [value, of, what] = tile(pool.quality);
+      return h("div", { className: "tile" },
+        h("div", { className: "v" }, String(value), h("small", { textContent: of })),
+        h("div", { className: "k", textContent: what }));
+    }));
 }
 
 function renderTables() {
-  const o = outcome();
   $("applicants").tBodies[0].replaceChildren(
     ...pool.applicants.map((a) => {
-      const p = o.placement.get(a.id);
+      const p = placement.get(a.id);
       const where = p.vacancy ? link(p.vacancy) : h("span", { className: "muted", textContent: a.list.length ? "not placed" : "qualified for nothing open" });
       return h("tr", { className: a.id === state.selected ? "selected" : "" },
         h("td", {}, link(a.id)), h("td", {}, where),
-        h("td", { className: "num", textContent: p.vacancy ? `${p.applicant_rank} of ${a.list.length}` : "" }),
-        h("td", {}, o.movers.has(a.id) ? mark("better offer", "better") : null));
+        h("td", { className: "num", textContent: p.vacancy ? `${p.applicant_rank} of ${a.list.length}` : "" }));
     }));
   $("vacancies").tBodies[0].replaceChildren(
     ...pool.vacancies.map((v) => {
-      const holders = o.holders.get(v.id);
+      const filledBy = holders.get(v.id);
       const by = h("td", {});
-      holders.forEach((id, i) => by.append(i ? ", " : "", link(id)));
-      if (!holders.length) by.append(h("span", { className: "muted", textContent: v.list.length ? "open" : "nobody qualified" }));
+      filledBy.forEach((id, i) => by.append(i ? ", " : "", link(id)));
+      if (!filledBy.length) by.append(h("span", { className: "muted", textContent: v.list.length ? "open" : "nobody qualified" }));
       return h("tr", { className: v.id === state.selected ? "selected" : "" },
         h("td", {}, link(v.id)),
-        h("td", { className: "num", textContent: `${holders.length}/${v.seats}` }), by);
+        h("td", { className: "num", textContent: `${filledBy.length}/${v.seats}` }), by);
     }));
 }
 
@@ -299,33 +276,26 @@ function renderDetail() {
     return;
   }
   const applicant = isApplicant(p);
-  const together = (key, other) => pool[key].placement.get(applicant ? p.id : other).vacancy === (applicant ? other : p.id);
-  const blocks = (other) => outcome().blocking.has(applicant ? `${p.id}>${other}` : `${other}>${p.id}`);
+  const together = (other) => placement.get(applicant ? p.id : other).vacancy === (applicant ? other : p.id);
   const rows = p.list.map((choice, i) => {
     const name = h("td", {}, link(choice.id));
     name.append(h("div", { className: "small muted", textContent: terms(choice.score) }));
-    const marks = h("td", {});
-    if (together("deferred_acceptance", choice.id)) marks.append(mark("matched", "da"));
-    if (together("random", choice.id)) marks.append(mark("random", "rnd"));
-    if (blocks(choice.id)) marks.append(mark("would rather", "better"));
-    return h("tr", {}, h("td", { className: "num", textContent: i + 1 }), name, marks);
+    return h("tr", {}, h("td", { className: "num", textContent: i + 1 }), name,
+      h("td", {}, together(choice.id) ? mark("placed", "da") : null));
   });
 
-  // Where each result put them.
-  const results = Object.entries(OUTCOMES).map(([key, name]) => {
-    const dd = h("dd", {});
-    if (applicant) {
-      const placed = pool[key].placement.get(p.id);
-      placed.vacancy
-        ? dd.append(link(placed.vacancy), ` (choice ${placed.applicant_rank} of ${p.list.length})`)
-        : dd.append(p.list.length ? "Not placed" : "Not qualified for any open seat");
-    } else {
-      const holders = pool[key].holders.get(p.id);
-      holders.forEach((id, i) => dd.append(i ? ", " : "", link(id)));
-      if (!holders.length) dd.append(p.list.length ? "Left open" : "Nobody qualified");
-    }
-    return [h("dt", { textContent: name }), dd];
-  });
+  // Where the match put them.
+  const result = h("dd", {});
+  if (applicant) {
+    const placed = placement.get(p.id);
+    placed.vacancy
+      ? result.append(link(placed.vacancy), ` (choice ${placed.applicant_rank} of ${p.list.length})`)
+      : result.append(p.list.length ? "Not placed: every seat they qualify for went to someone the school ranked higher" : "Not qualified for any open seat");
+  } else {
+    const filledBy = holders.get(p.id);
+    filledBy.forEach((id, i) => result.append(i ? ", " : "", link(id)));
+    if (!filledBy.length) result.append(p.list.length ? "Left open: every qualified teacher was placed somewhere they prefer" : "Nobody in the pool is qualified");
+  }
 
   const quote = applicant ? p.profile.statements[0]?.text : p.posting.description;
   const listTitle = applicant
@@ -335,8 +305,7 @@ function renderDetail() {
     h("h3", { textContent: p.label, style: "margin-top:0" }),
     quote ? h("blockquote", { textContent: quote }) : null,
     facts(applicant ? teacherFacts(p, pool.pin.valid_ts.slice(0, 10)) : seatFacts(p)),
-    h("h4", { textContent: applicant ? "Where they ended up" : "Who filled it" }),
-    h("dl", { className: "profile" }, ...results.flat()),
+    h("dl", { className: "profile" }, h("dt", { textContent: applicant ? "Placed at" : "Filled by" }), result),
     h("h4", { textContent: listTitle }),
     p.list.length
       ? h("table", {}, h("tbody", {}, ...rows))
@@ -346,8 +315,6 @@ function renderDetail() {
 }
 
 function render() {
-  for (const b of document.querySelectorAll("[data-outcome]")) b.setAttribute("aria-pressed", String(b.dataset.outcome === state.outcome));
-  $("board-title").textContent = `Who went where: ${OUTCOMES[state.outcome].toLowerCase()}`;
   $("step").textContent = describeStep();
   $("play").textContent = state.timer ? "Pause" : finished() ? "▶ Replay" : "▶ Play";
   $("back").disabled = state.step === 0;
@@ -358,24 +325,15 @@ function render() {
 }
 
 $("setup").textContent = `${pool.applicants.length} teachers and ${pool.seats} seats at ${schools.size} real NYC schools, on ${pool.pin.valid_ts.slice(0, 10)}.`;
-for (const b of document.querySelectorAll("[data-outcome]")) {
-  b.addEventListener("click", () => {
-    stop();
-    state.outcome = b.dataset.outcome;
-    state.step = outcome().rounds.length;
-    render();
-  });
-}
 $("play").addEventListener("click", play);
 $("back").addEventListener("click", () => (stop(), go(state.step - 1)));
 $("next").addEventListener("click", () => (stop(), go(state.step + 1)));
 $("start").addEventListener("click", () => (stop(), go(0)));
 
-// `?outcome=random&step=3` links straight to a view.
+// `?step=3&select=app:00004` links straight to a view.
 const query = new URLSearchParams(location.search);
-if (query.get("outcome") in OUTCOMES) state.outcome = query.get("outcome");
-state.step = outcome().rounds.length;
+state.step = pool.rounds.length;
 if (query.has("step")) state.step = Math.max(0, Math.min(state.step, Number(query.get("step")) || 0));
 if (byId.has(query.get("select"))) state.selected = query.get("select");
-renderScoreboard();
+renderTiles();
 render();

@@ -85,7 +85,7 @@ async function open(page) {
 const PAGES = {
   "index.html": `
     expect(all("#headline .tile").length === 3, "three headline tiles");
-    expect(/vs \\d+ at random/.test($("#headline").textContent), "headline numbers");
+    expect(/\\d+ of \\d+/.test($("#headline").textContent), "headline numbers");
     expect(/\\d+ teachers and \\d+ seats/.test($("#headline-note").textContent), "the pool's size");`,
   "how.html": `
     expect(all("#walk-svg *").length > 10, "the walkthrough drawing");
@@ -95,53 +95,50 @@ const PAGES = {
     click($("#walk-next"));
     expect($("#walk-log").textContent.length > 20, "a log with schools asking first");`,
   "playground.html": `
-    expect(all("#scoreboard tbody tr").length === 4, "four measures");
+    expect(all("#results .tile").length === 4, "four result tiles");
     expect(all("#map .boro").length === 5, "five boroughs");
     expect(all("#map .home").length > 100, "teachers' homes on the map");
     const final = all("#map .trip").length;
     expect(final > 50, "placement lines on the map");
     expect(all("#applicants tbody tr").length === all("#map .home").length, "a table row per teacher");
+    expect(/^Done in \\d+ rounds/.test($("#step").textContent), "the finished match, got: " + $("#step").textContent);
 
     // Replay the match from the start.
     click($("#start"));
     expect(all("#map .trip").length === 0, "an empty map at the start");
     click($("#next"));
     expect(/^Round 1 of/.test($("#step").textContent), "round 1 after Next, got: " + $("#step").textContent);
-    const round1 = all("#map .trip").length;
-    expect(round1 > 0, "lines after round 1");
+    expect(all("#map .trip").length > 0, "lines after round 1");
     click($("#play"));
     await sleep(2200);
     expect(/^Round [3-9]/.test($("#step").textContent), "Play to advance, got: " + $("#step").textContent);
     click($("#play"));
     click($("#back"));
+    while (!$("#next").disabled) click($("#next"));
+    expect(all("#map .trip").length === final, "the same result after replaying every round");
 
-    // The random draw, replayed to its end.
-    click($('[data-outcome="random"]'));
-    expect(/random/.test($("#board-title").textContent), "the random view");
-    expect(/^Done in \\d+ turns/.test($("#step").textContent), "the random result, got: " + $("#step").textContent);
-    click($("#start"));
-    click($("#play"));
-    await sleep(1500);
-    expect(/^Turn \\d+ of/.test($("#step").textContent), "turns to play, got: " + $("#step").textContent);
-    click($("#play"));
-
-    // Select a teacher with a better offer, on the map, then a school.
-    click($('[data-outcome="random"]'));
-    const mover = all("#applicants tbody tr").findIndex((tr) => tr.querySelector(".mark.better"));
-    expect(mover >= 0, "a teacher with a better offer");
-    click(all("#map .home")[mover]);
+    // Select a placed teacher on the map: profile, statement, preferences.
+    const placed = all("#applicants tbody tr").findIndex((tr) => tr.querySelectorAll("a").length === 2);
+    click(all("#map .home")[placed]);
     expect(/^Teacher \\d+$/.test($("#detail h3").textContent), "a teacher in the detail panel, got: " + $("#detail h3")?.textContent);
-    expect(all("#map .rather").length > 0, "dashed lines to the schools they would rather have");
-    expect(all("#detail .mark.better").length > 0, "their list marked");
-    expect(/Status/.test($("#detail .profile").textContent) && /Certified in/.test($("#detail .profile").textContent), "the teacher's profile");
+    const profile = $("#detail .profile").textContent;
+    expect(/Status/.test(profile) && /Certified in/.test(profile) && /Looking for/.test(profile), "the teacher's profile");
     expect($("#detail blockquote").textContent.length > 20, "the teacher's statement");
     expect(/Their preferences/.test($("#detail").textContent), "the teacher's ranked preferences");
+    expect(all("#detail .mark").length === 1, "the seat they were placed at, marked on their list");
+    expect(all("#map .trip.on").length === 1, "their line highlighted on the map");
+
+    // Then a school: profile, posting, preferences.
     click($("#map .school"));
     expect(/ at /.test($("#detail h3").textContent), "a seat in the detail panel");
     expect(/Students/.test($("#detail .profile").textContent), "the school's profile");
     expect(/The school's preferences/.test($("#detail").textContent), "the school's ranked preferences");
-    click($('[data-outcome="deferred_acceptance"]'));
-    expect(all("#map .trip").length === final, "the matched result again");`,
+
+    // And from the lists.
+    click($("#vacancies tbody tr:last-child a"));
+    expect(/ at /.test($("#detail h3")?.textContent), "a seat chosen from the list");
+    click($("#applicants tbody tr:last-child a"));
+    expect(/^Teacher/.test($("#detail h3")?.textContent), "a teacher chosen from the list");`,
 };
 
 let failed = false;

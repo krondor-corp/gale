@@ -1,4 +1,4 @@
-//! How an outcome came about, as steps a reader can replay.
+//! How the match formed, as rounds a reader can replay.
 
 use gale_doe::Market;
 use gale_engine::TraceEvent;
@@ -13,7 +13,7 @@ pub struct Hold {
     pub vacancy: Option<ExternalId>,
 }
 
-/// One step: how many applicants asked, how many were turned away, and what
+/// One round: how many applicants asked, how many were turned away, and what
 /// changed by the end of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Round {
@@ -82,16 +82,4 @@ pub(crate) fn of_trace(market: &Market, trace: &[TraceEvent]) -> Vec<Round> {
     }
     close(&mut rounds, &held, &mut before);
     rounds
-}
-
-/// The random draw, one applicant's turn per step.
-pub(crate) fn of_turns(market: &Market, turns: &[(usize, Option<usize>)]) -> Vec<Round> {
-    turns
-        .iter()
-        .map(|&(i, pick)| Round {
-            asked: 1,
-            turned_away: usize::from(pick.is_none()),
-            moves: pick.map(|j| hold(market, i, Some(j))).into_iter().collect(),
-        })
-        .collect()
 }

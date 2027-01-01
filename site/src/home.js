@@ -7,22 +7,22 @@ async function data(name) {
   return embedded ? JSON.parse(embedded.textContent) : (await fetch(`${name}.json`)).json();
 }
 const c = await data("headline");
-const [m, r] = [c.matched, c.random];
+const q = c.quality;
 const miles = (km) => (km * 0.621371).toFixed(1);
 const tiles = [
-  [m.first_choice, r.first_choice, "teachers placed at their first choice"],
-  [`${miles(m.mean_distance_km)} mi`, `${miles(r.mean_distance_km)} mi`, "average trip from home to school"],
-  [m.applicants_with_a_better_offer, r.applicants_with_a_better_offer, "teachers with a better offer waiting elsewhere"],
+  [q.first_choice, ` of ${q.matched}`, "placed teachers got their first choice"],
+  [`${miles(q.mean_distance_km)} mi`, "", "average trip from home to school"],
+  [q.blocking_pairs, "", "teachers who would rather be at a school that would rather have them"],
 ];
 document.getElementById("headline").replaceChildren(
-  ...tiles.map(([ours, random, what]) => {
+  ...tiles.map(([value, of, what]) => {
     const tile = document.createElement("div");
     tile.className = "tile";
     const v = document.createElement("div");
     v.className = "v";
-    const vs = document.createElement("small");
-    vs.textContent = ` vs ${random} at random`;
-    v.append(String(ours), vs);
+    const small = document.createElement("small");
+    small.textContent = of;
+    v.append(String(value), small);
     const k = document.createElement("div");
     k.className = "k";
     k.textContent = what;
@@ -30,4 +30,4 @@ document.getElementById("headline").replaceChildren(
     return tile;
   }));
 document.getElementById("headline-note").textContent =
-  `A mock pool of ${c.teachers} teachers and ${c.seats} seats in real NYC schools. Matched placed ${m.matched} teachers; filling seats at random from qualified teachers placed ${r.matched}.`;
+  `From a mock pool of ${c.teachers} teachers and ${c.seats} seats in real NYC schools, ${q.matched} placed.`;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepare the site's hiring pool: seed a mock NYC world, ingest it into a
-# scratch store, and export `gale --plain compare` as JSON.
+# scratch store, and export `gale --plain pool` as JSON.
 #
 #   site/scripts/playground.sh <gale-binary> <out-file>
 #
@@ -19,7 +19,7 @@ export GALE_HOME="$work/home"
 for f in schools vacancies applicants; do
   "$gale" ingest "$work/world/$f.jsonl" --schema doe --at 2026-06-01T09:00:00Z >/dev/null
 done
-"$gale" --plain compare | jq -c . >"$out"
+"$gale" --plain pool | jq -c . >"$out"
 # The home page's few numbers, so it need not carry the whole pool.
-jq -c '{teachers: (.applicants | length), seats, matched: .deferred_acceptance.quality, random: .random.quality}' \
+jq -c '{teachers: (.applicants | length), seats, quality}' \
   "$out" >"$(dirname "$out")/headline.json"
