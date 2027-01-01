@@ -192,6 +192,36 @@ and rolls back the entire batch.
 
 ---
 
+## Reading the Market Back (`market/`)
+
+`Market::from_snapshot(&GraphSnapshot)` turns a graph written in this
+vocabulary into typed `Applicant`s, `SchoolProfile`s and `Vacancy`s (with the
+extra graph facts matching needs: home and school coordinates, home borough
+and district, `employed_at`, enrolment, need index). `gale match` builds on
+it. Each trait is read from its attribute, else from the typed edge that
+carries it (`requires_license`, `for_subject`, `located_in`,
+`serves_grade_band`, `requires_extension` + `requires_language` for a
+bilingual seat, …). Reading is lenient, as the graph need not be validated:
+
+- A trait the hard rules need but the graph lacks takes its conservative
+  value: no `clearance` is `not_started`, no `status` is `new_hire`, a
+  certificate without `issued_on` is never valid, no `seats` is 1.
+- A node that cannot be read (a vacancy with no grade span, posting window,
+  license area or posting school; a school with no grade band) is left out
+  and reported as a `MarketIssue`, as is any value that does not parse.
+- `prefers` edges become typed preferences: an applicant's to a borough,
+  district, grade band or school type (`ApplicantPreference`), plus
+  `max_commute_minutes`; a vacancy's or its school's to an extension,
+  license area, language or grade band (`SchoolPreference`). Other targets
+  (a single school, a subject) have no typed preference and are skipped.
+
+`ApplicantPreference::is_met_by(vacancy, school, commute)` and
+`SchoolPreference::is_met_by(applicant, as_of)` say whether a preference is
+met; `gale match` checks commutes at an assumed 3 minutes per straight-line
+kilometre.
+
+---
+
 ## Mock Worlds (`gale seed world`)
 
 `gale-seed` writes worlds in this vocabulary. External ids are `app:00042`,
