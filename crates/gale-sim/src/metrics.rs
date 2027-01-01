@@ -9,6 +9,7 @@ use thiserror::Error;
 
 use crate::pipeline::{build_instance, Utilities};
 use crate::policy::Policy;
+use crate::welfare::{WelfareError, WelfareObjective, WelfareWeights};
 use crate::world::{World, WorldError};
 
 /// Outcome measures of one matching of a [`World`].
@@ -23,8 +24,13 @@ pub struct Metrics {
     pub hts_fill_pct: f64,
     /// Share of other seats filled, in percent (0 with no such seats).
     pub other_fill_pct: f64,
-    /// Sum of `u_ij + v_ji` over matched pairs.
+    /// Sum of raw `u_ij + v_ji` over matched pairs.
     pub welfare: f64,
+    /// Welfare as welfare-max maximises it: each side normalised to unit
+    /// variance over acceptable pairs, weighted `1,1` (see
+    /// [`WelfareObjective`]). Welfare-max never scores below a
+    /// deferred-acceptance matching on this one.
+    pub welfare_normalized: f64,
     /// Blocking pairs of the matching (mean over runs).
     pub blocking_pairs: f64,
     /// Teachers whose school (or lack of one) differs from the
@@ -39,8 +45,9 @@ pub struct Comparison {
     pub applicant_opt: Metrics,
     /// School-proposing deferred acceptance.
     pub school_opt: Metrics,
-    /// The welfare-maximizing matching; `None` until its solver lands.
-    pub welfare_max: Option<Metrics>,
+    /// The welfare-maximizing matching (weights `1,1`). Its blocking pairs
+    /// are a result, not an error.
+    pub welfare_max: Metrics,
 }
 
 /// Why a world could not be simulated.
@@ -51,6 +58,9 @@ pub enum SimError {
 
     #[error("engine error: {0}")]
     Engine(#[from] EngineError),
+
+    #[error("welfare-max: {0}")]
+    Welfare(#[from] WelfareError),
 
     /// Deferred acceptance always returns a stable matching, so a blocking
     /// pair means a bug, never a result to report.
@@ -78,21 +88,24 @@ pub enum SimError {
 /// faulty one to prove an unstable result fails the run.
 pub(crate) type Solver = fn(&Instance, Proposer) -> Result<Matching, EngineError>;
 
-/// Both deferred-acceptance matchings of one instance, checked stable, with
-/// their metrics.
+/// Both deferred-acceptance matchings of one instance, checked stable, and
+/// its welfare-max matching, with their metrics.
 pub(crate) struct Solved {
     pub comparison: Comparison,
     pub applicant_opt: Matching,
     pub school_opt: Matching,
+    pub welfare_max: Matching,
 }
 
 impl Metrics {
     /// Measures `matching` of `world`'s `instance`, against the
-    /// applicant-optimal matching `applicant_opt`.
+    /// applicant-optimal matching `applicant_opt`; `objective` (of the same
+    /// instance) gives `welfare_normalized`.
     pub fn measure(
         world: &World,
         utilities: &Utilities,
         instance: &Instance,
+        objective: &WelfareObjective,
         matching: &Matching,
         applicant_opt: &Matching,
     ) -> Result<Self, SimError> {
@@ -124,6 +137,7 @@ impl Metrics {
             hts_fill_pct: pct(hts_filled, hts_seats),
             other_fill_pct: pct(other_filled, other_seats),
             welfare,
+            welfare_normalized: objective.welfare(matching),
             blocking_pairs: blocking_pairs as f64,
             differ_from_applicant_opt: teachers - changes.unchanged,
         })
@@ -132,14 +146,16 @@ impl Metrics {
 
 impl Comparison {
     /// Builds `world`'s instance under `policy` (no taste noise), runs
-    /// deferred acceptance with each side proposing, and measures both.
+    /// deferred acceptance with each side proposing and the welfare-max
+    /// solver, and measures all three.
     pub fn run(world: &World, policy: &Policy) -> Result<Self, SimError> {
         let utilities = Utilities::of(world, policy)?;
         Ok(Self::solve(world, policy, &utilities, deferred_acceptance)?.comparison)
     }
 
     /// Builds the instance from `utilities`, solves it both ways with
-    /// `solver`, fails if either matching has a blocking pair, and measures.
+    /// `solver`, fails if either matching has a blocking pair, solves for
+    /// welfare-max (whose blocking pairs are only counted), and measures.
     pub(crate) fn solve(
         world: &World,
         policy: &Policy,
@@ -149,16 +165,20 @@ impl Comparison {
         let instance = build_instance(world, policy, utilities);
         let applicant_opt = stable(&instance, solver, Proposer::Applicants)?;
         let school_opt = stable(&instance, solver, Proposer::Employers)?;
-        let measure = |m| Metrics::measure(world, utilities, &instance, m, &applicant_opt);
+        let objective = WelfareObjective::new(&instance, utilities, WelfareWeights::default())?;
+        let welfare_max = objective.solve()?.matching;
+        let measure =
+            |m| Metrics::measure(world, utilities, &instance, &objective, m, &applicant_opt);
 
         Ok(Solved {
             comparison: Self {
                 applicant_opt: measure(&applicant_opt)?,
                 school_opt: measure(&school_opt)?,
-                welfare_max: None,
+                welfare_max: measure(&welfare_max)?,
             },
             applicant_opt,
             school_opt,
+            welfare_max,
         })
     }
 }
@@ -249,7 +269,13 @@ mod tests {
         assert_eq!(s.blocking_pairs, 0.0);
         assert_eq!(s.differ_from_applicant_opt, 2);
 
-        assert_eq!(comparison.welfare_max, None);
+        // Both stable matchings already fill every seat at the highest
+        // welfare there is, so welfare-max ties with them and is stable too.
+        let w = &comparison.welfare_max;
+        assert_eq!(w.placed_pct, 100.0);
+        assert_eq!(w.welfare, 6.0);
+        assert_eq!(w.welfare_normalized, a.welfare_normalized);
+        assert_eq!(w.blocking_pairs, 0.0);
     }
 
     #[test]
@@ -262,8 +288,18 @@ mod tests {
         let instance = build_instance(&world, &policy, &utilities);
         let applicant_opt = deferred_acceptance(&instance, Proposer::Applicants).unwrap();
         let unstable = Matching::from_assignments(&instance, vec![Some(PS_42), None]).unwrap();
+        let objective =
+            WelfareObjective::new(&instance, &utilities, WelfareWeights::default()).unwrap();
 
-        let m = Metrics::measure(&world, &utilities, &instance, &unstable, &applicant_opt).unwrap();
+        let m = Metrics::measure(
+            &world,
+            &utilities,
+            &instance,
+            &objective,
+            &unstable,
+            &applicant_opt,
+        )
+        .unwrap();
 
         assert_eq!(m.placed_pct, 50.0);
         assert_eq!((m.hts_fill_pct, m.other_fill_pct), (0.0, 100.0));

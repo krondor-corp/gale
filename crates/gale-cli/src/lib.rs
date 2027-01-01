@@ -26,6 +26,8 @@ crate::command_enum! {
     (Explain, ops::Explain),
     /// Inspect the trait knowledge graph.
     #[command(subcommand)] (Graph, ops::Graph),
+    /// Load and check dated hiring-history events.
+    #[command(subcommand)] (History, ops::History),
     /// Ingest nodes, edges and attributes from a JSONL file.
     (Ingest, ops::Ingest),
     /// Build preferences from the graph, run deferred acceptance, and store the run.

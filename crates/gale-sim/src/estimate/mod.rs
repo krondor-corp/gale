@@ -13,7 +13,9 @@
 //! school), the log-likelihood, convergence, and what was estimated on.
 //!
 //! The optimiser, [`maximize`], only sees an [`Objective`]: any concave
-//! log-likelihood with an analytic gradient and Hessian can reuse it.
+//! log-likelihood with an analytic gradient and Hessian can reuse it. The
+//! discrete-time hazard ([`crate::survival::DiscreteHazard`]) does: it is
+//! fitted through the same path, so the crate has one Newton implementation.
 
 mod fit;
 mod logit;
@@ -22,6 +24,7 @@ mod situation;
 
 use thiserror::Error;
 
+pub(crate) use fit::fit_objective;
 pub use fit::{feature_hash, Estimate};
 pub use logit::ConditionalLogit;
 pub use newton::{maximize, Evaluation, NewtonFit, NewtonOptions, Objective};

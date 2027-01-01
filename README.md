@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data), `history ingest`/`history check` (dated hiring events), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
 
 ## Install
 
@@ -19,6 +19,8 @@ gale --plain version                            # the same, as JSON
 gale db path                                    # where the database lives: $GALE_HOME/gale.db
 gale db init                                    # initialize $GALE_HOME/gale.db (WAL + migrations)
 gale ingest feed.jsonl [--schema doe]           # ingest nodes, edges, and attrs as one revision
+gale history ingest events.jsonl                # load dated hiring events as one revision
+gale history check                              # which event kinds exist, and what is missing
 gale trait set alice prefers ps-11 --weight 0.9 # set an edge trait (append-only)
 gale trait set alice years_experience --value 5 # set a scalar attribute
 gale trait unset alice prefers ps-11            # close an open trait without deleting
@@ -38,7 +40,7 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed �
 
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
 
-`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
+`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format, [`docs/history.md`](docs/history.md) for hiring-history events and [`docs/doe.md`](docs/doe.md) for the NYC DOE domain model and eligibility rules.
 
 ## Crates
 
@@ -48,8 +50,8 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed �
 | `gale-engine` | Pure Gale–Shapley (deferred acceptance) matching, no IO |
 | `gale-match` | Preferences from the graph (eligibility, typed traits, similarity), engine runs pinned to a revision, stored runs, explain and diff |
 | `gale-semantic` | Semantic layer: `sqlite-vec` embeddings, pluggable embedders, semantic + graph similarity |
-| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation |
-| `gale-store` | The SQLite knowledge graph of applicant and employer traits |
+| `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation; a survival baseline (discrete-time hazard, Kaplan–Meier) for churn; choice situations built from dated hiring events, guarded against rows newer than the fit |
+| `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
 | `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
@@ -65,7 +67,7 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed �
 | `make check` | fmt-check + clippy `-D warnings` + `cargo check` (what CI runs) |
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
-| `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` |
+| `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` (needs `mdb-export` from mdbtools for the NYSED Access databases) |
 | `make ref-fixtures` | Regenerate the statsmodels conditional-logit test fixture (dev-only; needs [uv](https://docs.astral.sh/uv/)) |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |

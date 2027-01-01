@@ -50,9 +50,10 @@ nalgebra = "0.35"
 rand = { version = "0.10", default-features = false, features = ["alloc"] }
 # No default features: no OS RNG (`getrandom`); seeds are always passed in.
 rand_chacha = { version = "0.10", default-features = false }
-# Seeded mock worlds (gale-seed pins its own rand_chacha 0.9 to keep its committed hashes)
+# Seeded mock worlds (gale-seed pins its own rand_chacha 0.9 to keep its committed hashes); sha2 also de-duplicates sim policies in gale-store
 sha2 = "0.10"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
+
 
 # Utility
 thiserror = "1.0"
@@ -61,6 +62,7 @@ tempfile = "3.8"
 
 # Testing & benchmarking
 proptest = "1.5"
+pathfinding = "4.18"
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
 
 [workspace.lints.rust]

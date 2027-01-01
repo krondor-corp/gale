@@ -20,14 +20,24 @@ A policy what-if: add an incentive to hard-to-staff schools in applicants' score
 
 Applicant-proposing and school-proposing agree for 99% of applicants: with short, correlated lists there is almost no room between the two stable extremes.
 
+## Survival baseline
+
+`gale_sim::survival` is the baseline the structural churn model (choice model plus deferred acceptance over parameter draws) is judged against in the back-test. It is optional to run, since exits may not be in the data, but it is tested on synthetic data.
+
+- Input: in-memory `PersonPeriod` rows, one per teacher per year at a school (one period per hiring season): teacher, tenure, covariates (such as tenure, experience, school features, borough, prior transfers), and whether they left the school (moved or left). A censored teacher just has no row with `left`. Building rows from the store is the back-test's job.
+- `DiscreteHazard`: logistic regression of leaving on the covariates plus an intercept, fitted by the conditional logit's Newton–Raphson (`estimate::maximize`, through the same fit that gives the plain and teacher-clustered covariance) into an `Estimate`. `FittedHazard::predict` scores a teacher's probability of leaving in the next period.
+- `KaplanMeier`: the floor, the leaving rate by tenure alone (`predict`), with the survivor function (`survival`) and life table. A tenure with no rows takes the nearest observed tenure below it.
+
+Its tests recover a planted hazard over 200 replications of 4,000 teachers (coverage of the 95% interval within 90–99%, bias under 2 Monte Carlo standard errors) and check Kaplan–Meier against a hand-computed life table.
+
 ## Monte Carlo runner
 
 `gale_sim::MonteCarlo` is the workspace version of the trials loop above. Given `(world, policy, seed, draws)`:
 
 - Draw `d` has seed `draw_seed(seed, d)` (SplitMix64). The Gumbel taste noise on a pair is ChaCha8 keyed by `(draw seed, teacher, school, side)`, scaled by `World::taste_noise`. It is a function of the pair alone: it doesn't change with list order, with which other pairs exist, or with the policy. A baseline and a what-if therefore see the same noise (common random numbers), and `compare` reports per-draw deltas.
-- Each draw scores pairs, filters eligibility and outside options, builds the instance, runs deferred acceptance with each side proposing, rebuilds each matching with `Matching::from_assignments`, and checks it with `is_stable`. A blocking pair is a bug and fails the run. Only metrics are kept (matchings too with `keep_draws`).
+- Each draw scores pairs, filters eligibility and outside options, builds the instance, runs deferred acceptance with each side proposing, rebuilds each matching with `Matching::from_assignments`, and checks it with `is_stable`. A blocking pair is a bug and fails the run. It then solves for the welfare-max matching (`gale_sim::welfare`, exact min-cost flow), whose blocking pairs are counted as a result, never an error. Only metrics are kept (all three matchings too with `keep_draws`).
 - Draws run in parallel on `jobs` threads. Results are reduced in draw order with sequential sums, so any `jobs` gives byte-identical results.
-- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, welfare, blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, engine version).
+- Results are a `MetricsSummary` per matching (placed %, HTS fill, other fill, raw welfare, `welfare_normalized` (the welfare-max objective: each side at unit variance over acceptable pairs, weights `1,1`, so welfare-max is never below a DA matching on it), blocking pairs, teachers who differ from applicant-optimal), each as a mean with a 95% interval (± 1.96 standard errors), keyed by `RunKey` (`world_hash`, `policy_id`, seed, draws, engine version).
 
 ### Benchmark
 
@@ -38,6 +48,8 @@ Applicant-proposing and school-proposing agree for 99% of applicants: with short
 | World only (no draws) | — | 86 MB |
 | 1 draw, 1 job | 0.38 s | 187 MB |
 | 16 draws, 8 jobs | 4.3 s | 900 MB |
+
+Those numbers predate welfare-max in every draw. The welfare-max solver routes one teacher at a time along a shortest augmenting path, so it costs what those searches touch, and in a crowded market they grow with its size. Timed on the same synthetic markets (one draw, one job, release, 2 CPUs), the whole draw takes 0.11 s at 2,000 teachers, 1.0 s at 8,000, 6.2 s at 20,000 and about 65 s at 70,000, nearly all of it welfare-max.
 | 24 draws, default jobs (2 here) | 4.4 s | 300 MB |
 
 One draw is about 0.38 CPU-seconds: about 0.14 s of taste noise (2.8M ChaCha8 keyings), and the rest is scoring, ranking, both DA runs, both stability checks and metrics. Each draw in flight adds about 100 MB, so memory grows with `jobs`, not with `draws`. Time scales with available cores: with 2 CPUs, 24 draws take about 24 × 0.38 / 2 s.

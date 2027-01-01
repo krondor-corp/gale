@@ -54,3 +54,11 @@ pub fn bad<S: AsRef<str>>(s: S) -> String {
             .to_string()
     })
 }
+
+/// Yellow — warnings that do not fail the command, such as coverage gaps.
+pub fn warn<S: AsRef<str>>(s: S) -> String {
+    styled(s, |x| {
+        x.if_supports_color(Stream::Stdout, |x| x.yellow().to_string())
+            .to_string()
+    })
+}
