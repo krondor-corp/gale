@@ -40,6 +40,7 @@ gale db path            # where the database lives: $GALE_HOME/gale.db
 | `make check` | fmt-check + clippy `-D warnings` + `cargo check` (what CI runs) |
 | `make lint` | clippy `-D warnings` |
 | `make fmt` / `make fmt-check` | Format / check formatting |
+| `make refresh-data` | Re-fetch and rebuild vendored CSVs in `data/` |
 | `make deps` | `cargo fetch` |
 | `make install` / `make install-dev` / `make uninstall` | Install the release binary / symlink the debug build / remove it |
 | `make clean` | `cargo clean` |

@@ -12,6 +12,7 @@ make test                     # Run all tests
 make build                    # cargo build --workspace
 make fmt                      # Format code
 make lint                     # Clippy, warnings are errors
+make refresh-data             # Re-fetch and rebuild vendored CSVs in data/
 make install-dev              # Symlink ~/.cargo/bin/gale to the debug build
 make install                  # Release install into ~/.cargo/bin
 make uninstall                # Remove ~/.cargo/bin/gale
@@ -28,10 +29,12 @@ crates/
 ├── gale-store/    # SQLite knowledge graph of applicant and employer traits
 └── gale-doe/      # Domain: NYC DOE teacher hiring (applicants, schools, traits)
 
+data/              # Vendored NYC school skeleton & NYSED certificate titles (+ SOURCES.md)
+scripts/           # Utility scripts (`refresh-data.py`)
 docs/              # Contributor/agent documentation
 ```
 
-`gale-engine`, `gale-store` and `gale-doe` are empty for now; later work adds the store, the domain, the engine and the commands.
+`gale-doe` currently holds the embedded loader for the vendored CSVs (`gale_doe::data::{schools, titles}`); `gale-engine` and `gale-store` are empty for now. Later work adds the store, the rest of the domain, the engine and the commands.
 
 ## CLI
 
