@@ -405,7 +405,7 @@ fn file_backed_store_persists_vectors_and_remains_readable_by_gale_store() {
     // Reopen with SemanticStore: vector persists across close/reopen.
     {
         let store = SemanticStore::open_existing(&db_path).unwrap();
-        assert_eq!(store.db().schema_version().unwrap(), 2);
+        assert_eq!(store.db().schema_version().unwrap(), 3);
         assert_eq!(store.semantic_schema_version().unwrap(), 1);
         let alice = Node::by_external_id(&ext("alice"), store.db())
             .unwrap()
