@@ -145,7 +145,31 @@ def derive_band(demo_row: dict[str, str]) -> str | None:
     return None
 
 
-def build_schools() -> list[tuple[str, str, int, str, str]]:
+def parse_point(geom: str) -> tuple[float, float] | None:
+    """Parse a Socrata `POINT (lon lat)` geometry into `(lat, lon)`."""
+    m = re.match(r"\s*POINT\s*\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s*\)", geom or "")
+    if not m:
+        return None
+    return float(m.group(2)), float(m.group(1))
+
+
+def parse_need_index(raw: str) -> float | None:
+    """Parse the Economic Need Index (`"88.2%"`, `"Above 95%"`) into a 0-1 fraction."""
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*%", raw or "")
+    if not m:
+        return None
+    return min(float(m.group(1)) / 100.0, 1.0)
+
+
+def in_nyc(lat: float, lon: float) -> bool:
+    """True if `(lat, lon)` falls inside a bounding box around the five boroughs."""
+    return 40.45 <= lat <= 40.95 and -74.30 <= lon <= -73.65
+
+
+SchoolRow = tuple[str, str, int, str, str, str, str, int, str]
+
+
+def build_schools() -> list[SchoolRow]:
     """Fetch and join NYC School Point Locations with Demographic Snapshot."""
     print(f"Fetching {NYC_LOCATIONS_URL} ...", file=sys.stderr)
     loc_text = fetch_bytes(NYC_LOCATIONS_URL).decode("utf-8-sig")
@@ -170,7 +194,7 @@ def build_schools() -> list[tuple[str, str, int, str, str]]:
         if dbn not in latest_demo or year > (latest_demo[dbn].get("year") or ""):
             latest_demo[dbn] = row
 
-    rows: list[tuple[str, str, int, str, str]] = []
+    pending: list[tuple[str, str, int, str, str, tuple[float, float] | None, int, str]] = []
     for dbn in sorted(set(locations) & set(latest_demo)):
         loc = locations[dbn]
         demo = latest_demo[dbn]
@@ -196,7 +220,39 @@ def build_schools() -> list[tuple[str, str, int, str, str]]:
         if band is None:
             continue
 
-        rows.append((dbn, name, district, borough, band))
+        point = parse_point(loc.get("the_geom") or "")
+        if point is not None and not in_nyc(*point):
+            point = None  # out-of-city or bad geocode; filled from the district below
+
+        raw_enrolment = (demo.get("total_enrollment") or "").strip()
+        enrolment = int(raw_enrolment) if raw_enrolment.isdigit() else 0
+
+        need_index = parse_need_index(demo.get("economic_need_index") or "")
+        need = f"{need_index:.3f}" if need_index is not None else ""
+
+        pending.append((dbn, name, district, borough, band, point, enrolment, need))
+
+    # Schools without a usable point (e.g. 75Q256, whose geocode is -90,-142)
+    # take the centroid of the geocoded schools in their district.
+    by_district: dict[int, list[tuple[float, float]]] = {}
+    for _, _, district, _, _, point, _, _ in pending:
+        if point is not None:
+            by_district.setdefault(district, []).append(point)
+
+    rows: list[SchoolRow] = []
+    for dbn, name, district, borough, band, point, enrolment, need in pending:
+        if point is None:
+            pts = by_district.get(district)
+            if not pts:
+                continue
+            point = (
+                sum(p[0] for p in pts) / len(pts),
+                sum(p[1] for p in pts) / len(pts),
+            )
+        lat, lon = point
+        rows.append(
+            (dbn, name, district, borough, band, f"{lat:.5f}", f"{lon:.5f}", enrolment, need)
+        )
 
     return rows
 
@@ -490,7 +546,11 @@ Run `make refresh-data` (`scripts/refresh-data.py`) to re-fetch and rebuild them
   (`1=M, 2=X, 3=K, 4=Q, 5=R`), falling back to the DBN's third character for
   out-of-city District 75 sites (`75Q256`). `band` (`elementary`, `middle`,
   `high`, `k8`, `6-12`, `k12`) is derived from which `grade_*` enrollment
-  columns are nonzero.
+  columns are nonzero. `lat`/`lon` come from the point geometry (`the_geom`);
+  a school whose point falls outside the five boroughs takes the centroid of
+  its district's other schools. `enrolment` is `total_enrollment` and
+  `need_index` is the Economic Need Index as a 0–1 fraction (`Above 95%` is
+  `0.950`).
 
 ## `data/nysed/titles.csv`
 
@@ -525,7 +585,7 @@ def main() -> None:
     schools = build_schools()
     schools_sha = write_csv(
         SCHOOLS_CSV,
-        ["dbn", "name", "district", "borough", "band"],
+        ["dbn", "name", "district", "borough", "band", "lat", "lon", "enrolment", "need_index"],
         schools,
     )
     print(

@@ -127,13 +127,21 @@ impl FromStr for SchoolBand {
 }
 
 /// A single NYC school row from `data/nyc/schools.csv`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct School {
     pub dbn: String,
     pub name: String,
     pub district: u8,
     pub borough: Borough,
     pub band: SchoolBand,
+    /// WGS84 latitude of the school's main building.
+    pub lat: f64,
+    /// WGS84 longitude of the school's main building.
+    pub lon: f64,
+    /// Total enrolment in the demographic snapshot year.
+    pub enrolment: u32,
+    /// Economic Need Index as a fraction in `0..=1`.
+    pub need_index: f64,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +151,10 @@ struct SchoolRow {
     district: u8,
     borough: String,
     band: String,
+    lat: f64,
+    lon: f64,
+    enrolment: u32,
+    need_index: f64,
 }
 
 /// Return all vendored NYC schools, parsed once from the embedded CSV.
@@ -202,12 +214,31 @@ fn parse_schools(input: &str) -> Result<Vec<School>, DataError> {
                     value,
                 })?;
 
+        if !(raw.lat.is_finite() && raw.lon.is_finite()) {
+            return Err(DataError::InvalidCoordinates {
+                row: row_num,
+                lat: raw.lat,
+                lon: raw.lon,
+            });
+        }
+
+        if !(0.0..=1.0).contains(&raw.need_index) {
+            return Err(DataError::InvalidNeedIndex {
+                row: row_num,
+                value: raw.need_index,
+            });
+        }
+
         out.push(School {
             dbn,
             name,
             district: raw.district,
             borough,
             band,
+            lat: raw.lat,
+            lon: raw.lon,
+            enrolment: raw.enrolment,
+            need_index: raw.need_index,
         });
     }
 
@@ -272,35 +303,65 @@ mod tests {
         assert_eq!(ps15.district, 1);
         assert_eq!(ps15.borough, Borough::Manhattan);
         assert_eq!(ps15.band, SchoolBand::Elementary);
+
+        // P.S. 015 sits on the Lower East Side, and every school is in or near the city.
+        assert!((ps15.lat - 40.722).abs() < 0.01 && (ps15.lon + 73.979).abs() < 0.01);
+        assert!(list
+            .iter()
+            .all(|s| (40.4..41.0).contains(&s.lat) && (-74.3..-73.6).contains(&s.lon)));
+    }
+
+    macro_rules! header {
+        () => {
+            "dbn,name,district,borough,band,lat,lon,enrolment,need_index\n"
+        };
     }
 
     #[test]
     fn malformed_school_rows_are_rejected() {
-        let bad_borough = "dbn,name,district,borough,band\n01M015,P.S. 15,1,Z,elementary\n";
+        let bad_borough = concat!(
+            header!(),
+            "01M015,P.S. 15,1,Z,elementary,40.7,-73.9,200,0.5\n"
+        );
         assert!(matches!(
             parse_schools(bad_borough),
             Err(DataError::InvalidBorough { row: 2, .. })
         ));
 
-        let bad_band = "dbn,name,district,borough,band\n01M015,P.S. 15,1,M,preschool\n";
+        let bad_band = concat!(
+            header!(),
+            "01M015,P.S. 15,1,M,preschool,40.7,-73.9,200,0.5\n"
+        );
         assert!(matches!(
             parse_schools(bad_band),
             Err(DataError::InvalidBand { row: 2, .. })
         ));
 
-        let zero_district = "dbn,name,district,borough,band\n01M015,P.S. 15,0,M,elementary\n";
+        let zero_district = concat!(
+            header!(),
+            "01M015,P.S. 15,0,M,elementary,40.7,-73.9,200,0.5\n"
+        );
         assert!(matches!(
             parse_schools(zero_district),
             Err(DataError::InvalidDistrict { row: 2, value: 0 })
         ));
 
-        let blank_dbn = "dbn,name,district,borough,band\n,P.S. 15,1,M,elementary\n";
+        let blank_dbn = concat!(header!(), ",P.S. 15,1,M,elementary,40.7,-73.9,200,0.5\n");
         assert!(matches!(
             parse_schools(blank_dbn),
             Err(DataError::MissingField {
                 row: 2,
                 field: "dbn"
             })
+        ));
+
+        let bad_need = concat!(
+            header!(),
+            "01M015,P.S. 15,1,M,elementary,40.7,-73.9,200,1.5\n"
+        );
+        assert!(matches!(
+            parse_schools(bad_need),
+            Err(DataError::InvalidNeedIndex { row: 2, .. })
         ));
     }
 }
