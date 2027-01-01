@@ -278,6 +278,7 @@ dependencies = [
  "chrono",
  "clap",
  "dirs",
+ "gale-store",
  "owo-colors",
  "serde",
  "serde_json",
