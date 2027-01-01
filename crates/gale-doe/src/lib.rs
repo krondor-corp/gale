@@ -12,6 +12,7 @@ pub mod eligibility;
 pub mod employer;
 pub mod grade;
 pub mod ids;
+pub mod market;
 pub mod preferences;
 pub mod schema;
 
@@ -29,5 +30,8 @@ pub use employer::{
 };
 pub use grade::{Grade, GradeParseError, GradeSpan};
 pub use ids::{ApplicantId, CertificateCode, DistrictNumber, IdError, SchoolDbn, VacancyId};
+pub use market::{
+    GeoPoint, Market, MarketApplicant, MarketIssue, MarketSchool, MarketVacancy, NodeRef,
+};
 pub use preferences::{ApplicantPreference, PreferenceError, SchoolPreference, WeightedTrait};
 pub use schema::{DoeAttrKey, DoeNodeKind, DoeRelation, DoeSchema};
