@@ -205,7 +205,12 @@ fn distances_are_great_circle_kilometres() {
 fn carol_withdraws_and_leaves_the_market_while_maria_says_she_is_still_looking() {
     let mut db = Database::open_in_memory().unwrap();
     let june_1 = Utc.with_ymd_and_hms(2026, 6, 1, 9, 0, 0).unwrap();
-    ingest_reader(&mut db, Cursor::new(FEED), &IngestOptions::new("test", june_1)).unwrap();
+    ingest_reader(
+        &mut db,
+        Cursor::new(FEED),
+        &IngestOptions::new("test", june_1),
+    )
+    .unwrap();
 
     // June 2: Carol is no longer looking; Maria says she still is.
     let june_2 = Utc.with_ymd_and_hms(2026, 6, 2, 9, 0, 0).unwrap();
@@ -213,7 +218,12 @@ fn carol_withdraws_and_leaves_the_market_while_maria_says_she_is_still_looking()
 {"type":"attr","node":"app:carol","key":"seeking","value":false}
 {"type":"attr","node":"app:maria","key":"seeking","value":true}
 "#;
-    ingest_reader(&mut db, Cursor::new(update), &IngestOptions::new("test", june_2)).unwrap();
+    ingest_reader(
+        &mut db,
+        Cursor::new(update),
+        &IngestOptions::new("test", june_2),
+    )
+    .unwrap();
 
     let ids = |m: &Market| -> Vec<String> {
         m.applicants

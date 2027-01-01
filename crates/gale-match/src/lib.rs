@@ -32,8 +32,8 @@ pub use explain::{explain, Explanation, Ineligible, Proposal, ProposalOutcome};
 pub use pin::{AsOf, Pin};
 pub use policy::{ApplicantWeights, ExcessedPriority, MatchPolicy, SchoolWeights};
 pub use run::{
-    migrate, proposer_str, run_match, BlockingPairRef, EventKind, ListEntry, MatchRequest,
-    MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,
+    dry_run, migrate, proposer_str, run_match, BlockingPairRef, DryRun, EventKind, ListEntry,
+    MatchRequest, MatchRun, RunApplicant, RunEvent, RunId, RunRecord, RunVacancy, Side, Stability,
 };
 pub use signals::Signals;
 pub use summary::{RunSummary, UnfilledSeats};

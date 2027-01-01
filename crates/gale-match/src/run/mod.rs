@@ -10,10 +10,11 @@ mod record;
 use chrono::{DateTime, Utc};
 use gale_doe::{Market, MarketIssue};
 use gale_engine::{
-    deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Matching, Proposer,
-    TraceEvent,
+    deferred_acceptance_with_trace, is_stable, ApplicantId, EmployerId, Instance, Matching,
+    Proposer, TraceEvent,
 };
 use gale_semantic::{Embedder, SemanticStore};
+use gale_store::ExternalId;
 use serde::Serialize;
 
 use crate::build::{BuildOptions, Preferences};
@@ -53,19 +54,13 @@ pub fn run_match(
     now: DateTime<Utc>,
 ) -> Result<MatchRun, MatchError> {
     migrate(store.db_mut())?;
-    let pin = Pin::resolve(request.as_of, store.db())?;
-    let snapshot = pin.snapshot(store.db())?;
-    let market = Market::from_snapshot(&snapshot);
-    let signals = Signals::load(&market, &snapshot.index(), store, embedder, pin.valid_ts)?;
-    let prefs = Preferences::build(
-        &market,
-        &signals,
-        &request.policy,
-        request.options,
-        pin.hiring_date(),
-    );
-    let instance = prefs.instance(&market);
-    let matching = deferred_acceptance_with_trace(&instance, request.proposer)?;
+    let Prepared {
+        pin,
+        market,
+        prefs,
+        instance,
+        matching,
+    } = prepare(store, embedder, request)?;
     let stability = stability(&market, is_stable(&instance, &matching));
     let summary = RunSummary::of(&market, &prefs, &matching);
 
@@ -88,6 +83,84 @@ pub fn run_match(
     Ok(MatchRun {
         run: RunRecord::get(id, store.db())?,
         issues: market.issues,
+    })
+}
+
+/// What a run would pair, by external id, without storing anything.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DryRun {
+    pub pin: Pin,
+    /// The engine's `(applicant, vacancy)` pairs, by applicant.
+    pub pairs: Vec<(ExternalId, ExternalId)>,
+    /// Each applicant's ranked list of vacancies (eligible ones, best first,
+    /// cut to `list_len`), in market order.
+    pub lists: Vec<(ExternalId, Vec<ExternalId>)>,
+}
+
+/// Build preferences and run the engine as [`run_match`] does, but store
+/// nothing: for callers (such as the mock feed) that only need the pairs.
+pub fn dry_run(
+    store: &SemanticStore,
+    embedder: &dyn Embedder,
+    request: &MatchRequest,
+) -> Result<DryRun, MatchError> {
+    let p = prepare(store, embedder, request)?;
+    let app_id = |i: usize| p.market.applicants[i].node.external_id.clone();
+    let vac_id = |j: usize| p.market.vacancies[j].node.external_id.clone();
+    let pairs = (0..p.market.applicants.len())
+        .filter_map(|i| {
+            p.matching
+                .employer_of(ApplicantId::new(i as u32))
+                .map(|e| (app_id(i), vac_id(e.index())))
+        })
+        .collect();
+    let lists = p
+        .prefs
+        .applicants
+        .iter()
+        .enumerate()
+        .map(|(i, l)| (app_id(i), l.iter().map(|r| vac_id(r.candidate)).collect()))
+        .collect();
+    Ok(DryRun {
+        pin: p.pin,
+        pairs,
+        lists,
+    })
+}
+
+/// A pinned market, its preferences and the engine's matching.
+struct Prepared {
+    pin: Pin,
+    market: Market,
+    prefs: Preferences,
+    instance: Instance,
+    matching: Matching,
+}
+
+fn prepare(
+    store: &SemanticStore,
+    embedder: &dyn Embedder,
+    request: &MatchRequest,
+) -> Result<Prepared, MatchError> {
+    let pin = Pin::resolve(request.as_of, store.db())?;
+    let snapshot = pin.snapshot(store.db())?;
+    let market = Market::from_snapshot(&snapshot);
+    let signals = Signals::load(&market, &snapshot.index(), store, embedder, pin.valid_ts)?;
+    let prefs = Preferences::build(
+        &market,
+        &signals,
+        &request.policy,
+        request.options,
+        pin.hiring_date(),
+    );
+    let instance = prefs.instance(&market);
+    let matching = deferred_acceptance_with_trace(&instance, request.proposer)?;
+    Ok(Prepared {
+        pin,
+        market,
+        prefs,
+        instance,
+        matching,
     })
 }
 
