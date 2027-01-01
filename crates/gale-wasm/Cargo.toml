@@ -1,0 +1,36 @@
+[package]
+name = "gale-wasm"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WebAssembly bindings and synthetic NYC DOE matching simulator backed by gale-engine."
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "gale_wasm"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[lints.rust]
+# wasm-bindgen expands to `unsafe extern "C"` on wasm32 targets; the pure
+# simulation code under `src/sim/` enforces `#![forbid(unsafe_code)]` via
+# `#[forbid(unsafe_code)]` on the module.
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[dependencies]
+gale-doe = { path = "../gale-doe" }
+gale-engine = { path = "../gale-engine" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
