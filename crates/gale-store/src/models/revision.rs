@@ -37,6 +37,21 @@ impl RevisionRecord {
         Ok(rev.map(Revision::new).unwrap_or(Revision::ZERO))
     }
 
+    /// The valid time a read pinned to `rev` sees: the latest batch timestamp
+    /// among revisions `1..=rev` (batches can be back-dated, so this is not
+    /// always `rev`'s own timestamp). `None` if no such revision exists.
+    pub fn valid_through(
+        rev: Revision,
+        db: &Database,
+    ) -> Result<Option<DateTime<Utc>>, StoreError> {
+        let raw: Option<String> = db.conn().query_row(
+            "SELECT MAX(created_at) FROM revisions WHERE revision <= ?1",
+            params![rev.as_i64()],
+            |row| row.get(0),
+        )?;
+        raw.map(|r| parse_timestamp(&r)).transpose()
+    }
+
     /// Fetch a single revision record by number.
     pub fn get(rev: Revision, db: &Database) -> Result<Option<Self>, StoreError> {
         db.conn()

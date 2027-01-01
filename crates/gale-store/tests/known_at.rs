@@ -12,6 +12,7 @@ use serde_json::json;
 
 use gale_store::{
     ingest_reader, Attr, Database, Edge, GraphSnapshot, IngestOptions, Node, Revision,
+    RevisionRecord,
 };
 
 fn ts(hour: u32) -> DateTime<Utc> {
@@ -219,4 +220,42 @@ fn at_the_latest_revision_known_at_matches_the_as_of_snapshot() {
         assert_eq!(known.edges, as_of.edges, "edges at {hour}:00");
         assert_eq!(known.attrs, as_of.attrs, "attrs at {hour}:00");
     }
+}
+
+// --- The valid time a revision pins -----------------------------------------
+
+#[test]
+fn a_back_dated_revision_pins_the_latest_time_the_store_had_reached() {
+    let (mut db, seeded) = seed_roster();
+
+    // Noon: the portal writes revision 2; then HR back-fills 10:00 as revision 3.
+    let noon = ingest(
+        &mut db,
+        ts(12),
+        r#"{"type": "edge", "src": "bob", "rel": "prefers", "dst": "ps-42", "source": "portal"}"#,
+    );
+    let late = ingest(
+        &mut db,
+        ts(10),
+        r#"{"type": "attr", "node": "bob", "key": "years_experience", "value": 2, "source": "doe-hr"}"#,
+    );
+
+    // Revision 1 pins 09:00; revision 2 pins noon; revision 3, though
+    // back-dated to 10:00, still pins noon: the store had already seen noon.
+    assert_eq!(
+        RevisionRecord::valid_through(seeded, &db).unwrap(),
+        Some(ts(9))
+    );
+    assert_eq!(
+        RevisionRecord::valid_through(noon, &db).unwrap(),
+        Some(ts(12))
+    );
+    assert_eq!(
+        RevisionRecord::valid_through(late, &db).unwrap(),
+        Some(ts(12))
+    );
+    assert_eq!(
+        RevisionRecord::valid_through(Revision::ZERO, &db).unwrap(),
+        None
+    );
 }

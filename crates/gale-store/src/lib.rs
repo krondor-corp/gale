@@ -24,6 +24,6 @@ pub use ingest::{
 };
 pub use models::{
     Attr, Direction, Edge, GraphChanges, GraphSnapshot, Neighbor, Node, NodeView, NodeWriteOutcome,
-    RevisionRecord, TraitWriteOutcome,
+    RevisionRecord, SnapshotIndex, TraitWriteOutcome,
 };
 pub use time::{format_timestamp, parse_timestamp};
