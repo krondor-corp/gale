@@ -4,6 +4,7 @@ members = [
     "crates/gale-cli",
     "crates/gale-doe",
     "crates/gale-engine",
+    "crates/gale-semantic",
     "crates/gale-store",
 ]
 
@@ -30,8 +31,10 @@ owo-colors = { version = "4", features = ["supports-colors"] }
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 
-# Storage
+# Storage & semantic embeddings
 rusqlite = { version = "0.32", features = ["bundled"] }
+sqlite-vec = "0.1.9"
+fastembed = { version = "8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"] }
 
 # Utility
 thiserror = "1.0"
