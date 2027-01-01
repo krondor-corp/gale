@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** scaffolding. The CLI has `gale version` and a `gale db path` stub; the store, the domain, the engine and the matching commands come next.
+> **Status:** in progress. `gale-store` keeps the time-versioned SQLite trait graph and the CLI supports `db init|path`, `ingest`, `trait set|unset|show`, and `graph show`; the domain, engine, and matching commands come next.
 
 ## Install
 
@@ -14,12 +14,19 @@ gale --help
 ## Usage
 
 ```bash
-gale version            # version and build info
-gale --plain version    # the same, as JSON
-gale db path            # where the database lives: $GALE_HOME/gale.db
+gale version                                    # version and build info
+gale --plain version                            # the same, as JSON
+gale db path                                    # where the database lives: $GALE_HOME/gale.db
+gale db init                                    # initialize $GALE_HOME/gale.db (WAL + migrations)
+gale ingest feed.jsonl                          # ingest nodes, edges, and attrs as one revision
+gale trait set alice prefers ps-11 --weight 0.9 # set an edge trait (append-only)
+gale trait set alice years_experience --value 5 # set a scalar attribute
+gale trait unset alice prefers ps-11            # close an open trait without deleting
+gale trait show alice [--history]               # show a node's traits (or full history)
+gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (current or as-of)
 ```
 
-`GALE_HOME` defaults to `~/.gale`.
+`GALE_HOME` defaults to `~/.gale`. Every command accepts `--plain` for JSON output. See [`docs/ingest.md`](docs/ingest.md) for the JSONL format.
 
 ## Crates
 

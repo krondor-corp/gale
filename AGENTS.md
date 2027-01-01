@@ -31,16 +31,21 @@ crates/
 docs/              # Contributor/agent documentation
 ```
 
-`gale-engine`, `gale-store` and `gale-doe` are empty for now; later work adds the store, the domain, the engine and the commands.
+`gale-engine` and `gale-doe` are empty for now; `gale-store` implements the time-versioned SQLite trait graph and JSONL ingest.
 
 ## CLI
 
 - `gale version` — version and build info
-- `gale db path` — where the database lives: `$GALE_HOME/gale.db`, `GALE_HOME` defaulting to `~/.gale` (a stub: it doesn't create the file)
+- `gale db path` — where the database lives: `$GALE_HOME/gale.db`, `GALE_HOME` defaulting to `~/.gale`
+- `gale db init` — create `$GALE_HOME/gale.db`, enable WAL mode, and run append-only migrations
+- `gale ingest <file.jsonl>` — ingest nodes, edges, and attributes as one revision, idempotent on `external_id`
+- `gale trait set|unset|show <node> …` — set, close, or inspect edge traits and scalar attributes on a node
+- `gale graph show <node> [--as-of <ts>]` — inspect a node's attributes and neighborhood (current or as of a timestamp)
 - `--plain` (global) — print the op's output as JSON instead of the styled text
 
 ## Documentation
 
+- `docs/ingest.md` — JSONL ingest record format and revision/idempotency semantics
 - `docs/patterns/` — Cross-cutting conventions, CLI boundaries, success criteria
   - `docs/patterns/cli.md` — the Op pattern: read before adding a command
   - `docs/patterns/conventions.md` — errors, crate boundaries, tests, models
