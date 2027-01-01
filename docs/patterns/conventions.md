@@ -22,7 +22,7 @@ Each crate has one job. Dependencies point toward the engine: `gale-engine` depe
 | `gale-engine` | Gale–Shapley (deferred acceptance) over preference lists | IO: no files, no SQLite, no clock, no env, no printing |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits | Matching logic, domain rules, NLP/ML dependencies |
 | `gale-semantic` | Free-text embeddings (`sqlite-vec`), `Embedder` backends, semantic + graph similarity | Matching logic, NYC DOE domain rules, terminal output |
-| `gale-sim` | Policy what-ifs: `World` + `PolicyDelta` → engine `Instance`, matching metrics (later: Monte Carlo, welfare-max, churn) | IO: no files, no SQLite, no clock, no OS RNG (seeds are parameters); depending on any gale crate but `gale-engine` |
+| `gale-sim` | Policy what-ifs: `World` + `PolicyDelta` → engine `Instance`, matching metrics, the seeded Monte Carlo runner (later: welfare-max, churn) | IO: no files, no SQLite, no clock, no OS RNG (seeds are parameters); depending on any gale crate but `gale-engine` |
 | `gale-doe` | The NYC DOE teacher-hiring domain: applicants, schools, traits, how traits become preferences | Terminal output |
 | `gale-cli` | The `gale` binary: args, ops, presentation | Business logic that belongs in the crates above |
 
