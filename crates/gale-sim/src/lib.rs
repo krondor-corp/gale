@@ -23,6 +23,13 @@
 //! [`ConditionalLogit`] over [`ChoiceSituation`]s, fitted by Newton–Raphson
 //! into an [`Estimate`].
 //!
+//! [`observe`] builds those situations from dated hiring events: an
+//! [`Observations`] at the fit time `(t, R_t)` rejects any row newer than
+//! it, applies corrections, and builds each [`Evidence`] (offer responses,
+//! applications, hires, transfers and exits) only from the event kinds it
+//! needs, reporting the ones that are missing. Teacher coefficients come
+//! from choices among offers, not all vacancies (see [`observe`]).
+//!
 //! # Survival
 //!
 //! [`survival`] is the churn baseline the structural model is judged
@@ -46,6 +53,7 @@ pub mod estimate;
 mod key;
 mod metrics;
 mod noise;
+pub mod observe;
 mod pipeline;
 mod policy;
 mod runner;
@@ -57,6 +65,10 @@ pub use estimate::{ChoiceSituation, ConditionalLogit, Estimate, EstimateError};
 pub use key::RunKey;
 pub use metrics::{Comparison, Metrics, SimError};
 pub use noise::{draw_seed, taste_noise, Side};
+pub use observe::{
+    Alternative, Built, Choices, Employment, Event, EventKind, Evidence, FeatureRow, Observations,
+    ObserveError, Observed,
+};
 pub use pipeline::{build_instance, is_eligible, PairUtility, Utilities};
 pub use policy::{
     CertRule, CertRuling, ExcessedPriority, Override, Policy, PolicyDelta, PolicyError,
