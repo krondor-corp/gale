@@ -3,7 +3,8 @@
 //! Models NYSED certificates and extensions, NYC DOE license areas, schools,
 //! vacancies, typed preference traits, data-driven hard eligibility rules
 //! (`data/doe/license_rules.csv`), the DOE graph schema validator for
-//! `gale-store`, and what gaps in hiring history rule out.
+//! `gale-store`, what gaps in hiring history rule out, and stored history as
+//! `gale-sim` observation rows (`observe`).
 
 pub mod applicant;
 pub mod credentials;
@@ -13,6 +14,7 @@ pub mod employer;
 pub mod grade;
 pub mod history;
 pub mod ids;
+pub mod observe;
 pub mod preferences;
 pub mod schema;
 
