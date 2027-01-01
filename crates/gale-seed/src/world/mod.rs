@@ -8,6 +8,9 @@ mod applicants;
 mod schools;
 mod vacancies;
 
+pub(crate) use applicants::{draw_newcomer, Streams};
+pub(crate) use vacancies::Poster;
+
 use chrono::NaiveDate;
 use gale_doe::data::{Borough, School, SchoolBand};
 use gale_doe::{InstructionalSetting, LicenseArea, Subject};

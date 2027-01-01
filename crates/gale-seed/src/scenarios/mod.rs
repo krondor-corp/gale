@@ -143,7 +143,7 @@ impl Scenario {
 impl ScenarioFiles {
     /// Write every file into `dir`, creating it if needed.
     pub fn write_to(&self, dir: &Path) -> Result<(), SeedError> {
-        write_files(dir, &self.files)
+        write_files(dir, self.files.iter().map(|(n, b)| (*n, b.as_str())))
     }
 }
 

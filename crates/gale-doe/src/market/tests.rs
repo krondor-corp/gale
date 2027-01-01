@@ -200,3 +200,40 @@ fn distances_are_great_circle_kilometres() {
     let km = city_hall.distance_km(yankee_stadium);
     assert!((14.0..15.5).contains(&km), "{km}");
 }
+
+#[test]
+fn carol_withdraws_and_leaves_the_market_while_maria_says_she_is_still_looking() {
+    let mut db = Database::open_in_memory().unwrap();
+    let june_1 = Utc.with_ymd_and_hms(2026, 6, 1, 9, 0, 0).unwrap();
+    ingest_reader(
+        &mut db,
+        Cursor::new(FEED),
+        &IngestOptions::new("test", june_1),
+    )
+    .unwrap();
+
+    // June 2: Carol is no longer looking; Maria says she still is.
+    let june_2 = Utc.with_ymd_and_hms(2026, 6, 2, 9, 0, 0).unwrap();
+    let update = r#"
+{"type":"attr","node":"app:carol","key":"seeking","value":false}
+{"type":"attr","node":"app:maria","key":"seeking","value":true}
+"#;
+    ingest_reader(
+        &mut db,
+        Cursor::new(update),
+        &IngestOptions::new("test", june_2),
+    )
+    .unwrap();
+
+    let ids = |m: &Market| -> Vec<String> {
+        m.applicants
+            .iter()
+            .map(|a| a.node.external_id.to_string())
+            .collect()
+    };
+    let before = Market::from_snapshot(&GraphSnapshot::at(Some(june_1), &db).unwrap());
+    let after = Market::from_snapshot(&GraphSnapshot::at(Some(june_2), &db).unwrap());
+    assert_eq!(ids(&before), ["app:bob", "app:carol", "app:maria"]);
+    assert_eq!(ids(&after), ["app:bob", "app:maria"]);
+    assert!(after.issues.iter().all(|i| i.node.as_str() != "app:carol"));
+}

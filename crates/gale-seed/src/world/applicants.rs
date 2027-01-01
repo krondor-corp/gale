@@ -25,17 +25,7 @@ pub fn draw(
     schools: &[SeedSchool],
     rng: &mut Streams,
 ) -> Result<Vec<SeedApplicant>, SeedError> {
-    let [lo, hi] = dist.applicant.home.districts;
-    let homes: Vec<&School> = skeleton()
-        .iter()
-        .filter(|s| (lo..=hi).contains(&s.district))
-        .collect();
-    if homes.is_empty() {
-        return Err(SeedError::Dist(format!(
-            "no schools in home districts {lo}..={hi}"
-        )));
-    }
-
+    let homes = homes(dist)?;
     let mut out = Vec::with_capacity(config.applicants);
     for k in 1..=config.applicants {
         let id = format!("app:{k:05}");
@@ -47,6 +37,57 @@ pub fn draw(
         out.push(applicant);
     }
     Ok(out)
+}
+
+/// A new applicant whose first certificate NYSED issued on `day`: a new
+/// hire with no seniority and no school.
+pub fn draw_newcomer(
+    id: &str,
+    day: NaiveDate,
+    dist: &Dist,
+    schools: &[SeedSchool],
+    rng: &mut Streams,
+) -> Result<SeedApplicant, SeedError> {
+    let homes = homes(dist)?;
+    let config = SeedConfig {
+        seed: 0,
+        applicants: 1,
+        schools: None,
+        asof: day,
+    };
+    redraw(
+        || id.to_string(),
+        || {
+            let mut a = draw_one(id, &config, dist, schools, &homes, rng);
+            a.status = Status::NewHire;
+            a.seniority = 0;
+            a.tenured = false;
+            a.school = None;
+            let cert = &mut a.certs[0];
+            cert.issued_on = day;
+            cert.expires_on = cert
+                .cert_type
+                .validity_years()
+                .map(|y| day + Months::new(12 * y));
+            a
+        },
+        |a| rows::applicant(a, schools),
+    )
+}
+
+/// The skeleton schools applicants' homes are drawn around.
+fn homes(dist: &Dist) -> Result<Vec<&'static School>, SeedError> {
+    let [lo, hi] = dist.applicant.home.districts;
+    let homes: Vec<&School> = skeleton()
+        .iter()
+        .filter(|s| (lo..=hi).contains(&s.district))
+        .collect();
+    if homes.is_empty() {
+        return Err(SeedError::Dist(format!(
+            "no schools in home districts {lo}..={hi}"
+        )));
+    }
+    Ok(homes)
 }
 
 fn draw_one(

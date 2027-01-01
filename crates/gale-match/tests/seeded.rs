@@ -5,7 +5,9 @@ use std::io::Cursor;
 
 use chrono::{NaiveDate, TimeZone, Utc};
 use gale_engine::Proposer;
-use gale_match::{explain, run_match, AsOf, BuildOptions, MatchPolicy, MatchRequest, RunApplicant};
+use gale_match::{
+    dry_run, explain, run_match, AsOf, BuildOptions, MatchPolicy, MatchRequest, RunApplicant,
+};
 use gale_seed::{Dist, Rendered, SeedConfig, APPLICANTS_FILE, SCHOOLS_FILE, VACANCIES_FILE};
 use gale_semantic::{EmbedScope, HashEmbedder, SemanticStore};
 use gale_store::{ingest_reader, IngestOptions};
@@ -96,4 +98,44 @@ fn semantic_similarity_reaches_the_scores_once_embedded() {
         .unwrap();
     let why = explain(store.db(), out.run.id, matched.applicant.as_str()).unwrap();
     assert!(why.list.iter().all(|e| e.parts.contains_key("semantic")));
+}
+
+#[test]
+fn a_dry_run_pairs_exactly_as_the_stored_run_and_stores_nothing() {
+    let mut store = seeded_store(7);
+    let embedder = HashEmbedder::default();
+    let request = MatchRequest {
+        as_of: AsOf::Latest,
+        proposer: Proposer::Applicants,
+        policy: MatchPolicy::doe_default(),
+        options: BuildOptions::default(),
+    };
+
+    // The dry run leaves no run behind.
+    let dry = dry_run(&store, &embedder, &request).unwrap();
+    assert!(!dry.pairs.is_empty());
+    assert_eq!(dry.lists.len(), 50);
+
+    // The stored run, made next, assigns the same pairs.
+    let now = Utc.with_ymd_and_hms(2026, 6, 2, 9, 0, 0).unwrap();
+    let out = run_match(&mut store, &embedder, &request, now).unwrap();
+    assert_eq!(out.run.id.to_string(), "1");
+    let stored: Vec<(String, String)> = RunApplicant::for_run(out.run.id, store.db())
+        .unwrap()
+        .into_iter()
+        .filter_map(|a| Some((a.applicant.to_string(), a.vacancy?.to_string())))
+        .collect();
+    let dry: Vec<(String, String)> = dry
+        .pairs
+        .iter()
+        .map(|(a, v)| (a.to_string(), v.to_string()))
+        .collect();
+    assert_eq!(dry, stored);
+
+    // Every paired vacancy is on its applicant's list.
+    let lists = dry_run(&store, &embedder, &request).unwrap().lists;
+    for (a, v) in &dry {
+        let (_, list) = lists.iter().find(|(id, _)| id.as_str() == a).unwrap();
+        assert!(list.iter().any(|x| x.as_str() == v));
+    }
 }

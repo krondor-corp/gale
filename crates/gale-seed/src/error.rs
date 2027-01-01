@@ -11,6 +11,12 @@ pub enum SeedError {
     #[error("invalid data/seed/dist.toml: {0}")]
     Dist(String),
 
+    #[error("invalid data/seed/calendar.toml: {0}")]
+    CalendarParse(toml::de::Error),
+
+    #[error("invalid data/seed/calendar.toml: {0}")]
+    Calendar(String),
+
     #[error("--applicants must be at least 1")]
     NoApplicants,
 
@@ -43,6 +49,30 @@ pub enum SeedError {
         #[source]
         source: std::io::Error,
     },
+
+    #[error("could not read {path}: {source}")]
+    Read {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error(
+        "{dir} is not a world this gale-seed writes: {file} differs (re-run `gale seed world`)"
+    )]
+    WorldMismatch { dir: String, file: String },
+
+    #[error("--to {to} is before --from {from}")]
+    FeedDates {
+        from: chrono::NaiveDate,
+        to: chrono::NaiveDate,
+    },
+
+    #[error("the feed's matcher failed")]
+    Matcher(#[source] Box<dyn std::error::Error + Send + Sync>),
+
+    #[error("the matcher and the feed disagree on {0}")]
+    Feed(String),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),

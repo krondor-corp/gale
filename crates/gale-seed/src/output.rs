@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::dist::Dist;
 use crate::error::SeedError;
 use crate::rows::{self, RowSet};
-use crate::world::World;
+use crate::world::{SeedConfig, World};
 use crate::{DIST_TOML, LICENSE_RULES_CSV, SCHOOLS_CSV, TITLES_CSV};
 
 pub const APPLICANTS_FILE: &str = "applicants.jsonl";
@@ -154,12 +154,48 @@ impl Rendered {
 
     /// Write every file into `dir`, creating it if needed.
     pub fn write_to(&self, dir: &Path) -> Result<(), SeedError> {
-        write_files(dir, &self.files)
+        write_files(dir, self.files.iter().map(|(n, b)| (*n, b.as_str())))
     }
 }
 
-/// Write each `(name, body)` into `dir`, creating it if needed.
-pub(crate) fn write_files(dir: &Path, files: &BTreeMap<&str, String>) -> Result<(), SeedError> {
+/// Read back the world `gale seed world` wrote into `dir`, with its planted
+/// truth: the world is regenerated from the seed and counts in
+/// `manifest.json`, and every file must match what is on disk, so the feed
+/// builds on exactly the world that was written.
+pub fn load_world(dir: &Path) -> Result<(World, Truth), SeedError> {
+    let read = |name: &str| {
+        let path = dir.join(name);
+        std::fs::read_to_string(&path).map_err(|source| SeedError::Read {
+            path: path.display().to_string(),
+            source,
+        })
+    };
+    let manifest: Manifest = serde_json::from_str(&read(MANIFEST_FILE)?)?;
+    let config = SeedConfig {
+        seed: manifest.seed,
+        applicants: manifest.counts.applicants,
+        schools: Some(manifest.counts.schools),
+        asof: manifest.asof,
+    };
+    let world = crate::generate(&config)?;
+    let rendered = Rendered::new(&world, Dist::vendored())?;
+    for (name, body) in &rendered.files {
+        if read(name)? != *body {
+            return Err(SeedError::WorldMismatch {
+                dir: dir.display().to_string(),
+                file: name.to_string(),
+            });
+        }
+    }
+    let truth: Truth = serde_json::from_str(&rendered.files[TRUTH_FILE])?;
+    Ok((world, truth))
+}
+
+/// Write `(name, body)` files into `dir`, creating it if needed.
+pub(crate) fn write_files<'a>(
+    dir: &Path,
+    files: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Result<(), SeedError> {
     let io = |path: &Path| {
         let path = path.display().to_string();
         move |source| SeedError::Io { path, source }
@@ -178,7 +214,7 @@ pub(crate) fn pretty<T: Serialize>(value: &T) -> Result<String, serde_json::Erro
     Ok(s)
 }
 
-fn sha256(bytes: impl AsRef<[u8]>) -> String {
+pub(crate) fn sha256(bytes: impl AsRef<[u8]>) -> String {
     Sha256::digest(bytes.as_ref())
         .iter()
         .map(|b| format!("{b:02x}"))

@@ -37,8 +37,14 @@ const EARTH_RADIUS_KM: f64 = 6371.0;
 
 /// What teacher `a` sees in the vacancy `v` at school `s`.
 pub fn teacher(a: &SeedApplicant, v: &SeedVacancy, s: &SeedSchool) -> Features {
+    teacher_at(a, v.school, s)
+}
+
+/// What teacher `a` sees in school `s`, index `school` in the world (a
+/// vacancy there, or staying put if `a` works there).
+pub fn teacher_at(a: &SeedApplicant, school: usize, s: &SeedSchool) -> Features {
     let sch = s.school;
-    let incumbent = a.is_employed() && a.school == Some(v.school);
+    let incumbent = a.is_employed() && a.school == Some(school);
     Features::from([
         (
             "distance_km",

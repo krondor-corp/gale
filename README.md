@@ -2,7 +2,7 @@
 
 **Gale–Shapley matching over a knowledge graph.** gale is a Rust matching engine and CLI. It runs deferred acceptance over a continually updated knowledge graph of applicant and employer traits, kept in SQLite, and is modeled on NYC DOE teacher hiring.
 
-> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` (deterministic mock data), `seed scenario` (planted scenarios with known right answers), `history ingest`/`history check` (dated hiring events), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
+> **Status:** in progress. The store (time-versioned SQLite trait graph), the NYC DOE domain and eligibility rules, the semantic layer (embeddings + graph similarity) and the matching engine are in. The CLI supports `db`, `ingest [--schema doe]`, `trait`, `graph show`, `embed`, `similar`, `seed world` and `seed feed` (deterministic mock data, and a hiring year of dated changes to it), `seed scenario` (planted scenarios with known right answers), `history ingest`/`history check` (dated hiring events), and matching: `match`, `runs`, `explain`, `diff` and `watch`.
 
 ## Install
 
@@ -29,6 +29,7 @@ gale graph show alice [--as-of <RFC3339>]       # show a node's neighborhood (cu
 gale embed [--all|--since <rev>]                # embed free-text traits into sqlite-vec
 gale similar alice [--kind vacancy] [-k 10]     # rank similar nodes (embeddings + graph Jaccard)
 gale seed world --seed 1 --applicants 500 --out world/  # deterministic mock NYC hiring world
+gale seed feed --seed 1 --from 2026-03-01 --to 2026-10-31 --world world/ --out feed/  # a day-by-day hiring year
 gale seed scenario --list                       # planted scenarios with known right answers
 gale match [--as-of <ts|rev>] [--proposer employers]    # build preferences, run deferred acceptance, store the run
 gale runs list | gale runs show 1               # stored runs
@@ -42,6 +43,8 @@ gale sim show 1 [--replay]                      # a saved simulation run; --repl
 See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed → match → change a trait → watch/diff. Match weights come from a TOML policy: `--policy <file>`, else `$GALE_HOME/gale.toml`, else the DOE default in [`crates/gale-match/policy/doe.toml`](crates/gale-match/policy/doe.toml).
 
 `gale seed world --seed N --applicants N [--schools M] [--asof DATE] --out DIR` writes `applicants.jsonl`, `schools.jsonl` and `vacancies.jsonl` (each goes straight into `gale ingest --schema doe`, in any order), `truth.json` (the planted utility coefficients) and `manifest.json` (seed, version, data hashes, counts, file hashes). The same seed, data and binary give byte-identical files. Distributions are in [`data/seed/dist.toml`](data/seed/dist.toml); feature definitions for `truth.json` are in `crates/gale-seed/src/features.rs`.
+
+`gale seed feed --seed N --from DATE --to DATE --world DIR --out DIR` replays such a world through NYC DOE's hiring calendar ([`data/seed/calendar.toml`](data/seed/calendar.toml)): for each day, `<date>.jsonl` (graph rows, for `gale ingest --schema doe --at <date>T09:00:00Z`) and `<date>.history.jsonl` (events, for `gale history ingest --at …`), plus `feed.json`. Hires are made by the matcher on the previous day's graph, and offer responses are drawn from `truth.json`. See the walkthrough's last section.
 
 `gale seed scenario <name> --out DIR` writes a planted scenario: `ingest.jsonl` (a handful of rows), `expect.json` (the right answer `gale match` must give under the DOE default) and `truth.json` (the ranked lists both sides were planted with). Load it with `gale ingest DIR/ingest.jsonl --schema doe --at <as_of>` and `gale match --as-of <as_of>`, `as_of` from `expect.json`. `--list` lists the scenarios; see [`docs/doe.md`](docs/doe.md#planted-scenarios-gale-seed-scenario). `gale sim run` reads the market at `--as-of`, scores every pair under the policy file's match weights (the same TOML format, plus an optional `[sim]` table: `hts_bonus`, `taste_noise`), and runs `--draws` seeded draws of taste noise, each solved three ways: applicant-optimal, school-optimal and welfare-max (`--welfare-weights a,s`). A `--baseline` runs on the same draws and must score pairs the same way. Runs are saved (`--no-save` skips it; `--keep-draws` also stores every matching) and `gale sim show <run> --replay` reruns one from what was stored. See [`docs/sim/README.md`](docs/sim/README.md#gale-sim-run-and-gale-sim-show).
 
@@ -58,7 +61,7 @@ See [`docs/walkthrough.md`](docs/walkthrough.md) for seed → ingest → embed �
 | `gale-sim` | Pure policy what-ifs: a `World` plus a `PolicyDelta` becomes an engine instance; matching metrics; a seeded, parallel Monte Carlo runner; conditional logit preference estimation; a survival baseline (discrete-time hazard, Kaplan–Meier) for churn; choice situations built from dated hiring events, guarded against rows newer than the fit |
 | `gale-store` | The SQLite knowledge graph of applicant and employer traits, and the stored simulation policies, runs and results |
 | `gale-doe` | The domain: NYC DOE teacher hiring |
-| `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL |
+| `gale-seed` | Deterministic mock NYC hiring worlds as ingest JSONL, and a hiring-calendar feed of daily ingest and history files with engine-driven hires |
 | `gale-wasm` | The site's in-browser simulator: a synthetic NYC world matched by `gale-engine`, built for WebAssembly |
 
 ## Development

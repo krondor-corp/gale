@@ -1,0 +1,110 @@
+[
+  {
+    "applicant": "app:00014",
+    "from": "vac:75X596:008",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00075",
+    "from": "",
+    "kind": "gained",
+    "to": "vac:24Q485:001"
+  },
+  {
+    "applicant": "app:00082",
+    "from": "vac:24Q089:004",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00104",
+    "from": "vac:11X112:003",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00107",
+    "from": "vac:25Q129:011",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00114",
+    "from": "vac:17K770:006",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00128",
+    "from": "vac:15K767:011",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00149",
+    "from": "vac:15K767:006",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00170",
+    "from": "vac:24Q485:007",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00181",
+    "from": "vac:75X596:008",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00208",
+    "from": "vac:21K216:010",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00223",
+    "from": "vac:24Q485:001",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00231",
+    "from": "vac:15K767:005",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00234",
+    "from": "vac:18K268:001",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00238",
+    "from": "vac:75K140:003",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00259",
+    "from": "vac:75X596:004",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00260",
+    "from": "vac:09X227:005",
+    "kind": "lost",
+    "to": ""
+  },
+  {
+    "applicant": "app:00261",
+    "from": "vac:25Q129:012",
+    "kind": "lost",
+    "to": ""
+  }
+]
