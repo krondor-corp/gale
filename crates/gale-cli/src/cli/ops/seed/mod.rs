@@ -1,0 +1,56 @@
+//! `gale seed <subcommand>` — deterministic mock data.
+//!
+//! - `gale seed world` — a mock NYC hiring world as ingest JSONL.
+
+use std::fmt;
+
+use async_trait::async_trait;
+use clap::Subcommand;
+
+use crate::cli::op::Op;
+
+pub mod world;
+
+#[derive(Subcommand, Debug, Clone)]
+pub enum Seed {
+    /// Generate a deterministic mock NYC hiring world (applicants, schools,
+    /// vacancies, template statements) as `gale ingest` JSONL.
+    World(world::World),
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(untagged)]
+pub enum SeedOutput {
+    World(world::WorldOutput),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SeedError {
+    #[error(transparent)]
+    World(#[from] world::WorldError),
+}
+
+#[async_trait]
+impl Op for Seed {
+    type Context = ();
+    type Output = SeedOutput;
+    type Error = SeedError;
+
+    async fn build_context(&self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    async fn run(&self, _ctx: ()) -> Result<Self::Output, Self::Error> {
+        Ok(match self {
+            Seed::World(c) => SeedOutput::World(c.run(c.build_context().await?).await?),
+        })
+    }
+}
+
+impl fmt::Display for SeedOutput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SeedOutput::World(o) => write!(f, "{o}"),
+        }
+    }
+}

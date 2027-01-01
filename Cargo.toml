@@ -4,6 +4,7 @@ members = [
     "crates/gale-cli",
     "crates/gale-doe",
     "crates/gale-engine",
+    "crates/gale-seed",
     "crates/gale-semantic",
     "crates/gale-store",
 ]
@@ -36,6 +37,11 @@ chrono = { version = "0.4", features = ["serde"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 sqlite-vec = "0.1.9"
 fastembed = { version = "8.2", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "hf-hub-rustls-tls", "fancy-regex"] }
+
+# Seeded mock worlds
+rand_chacha = "0.9"
+sha2 = "0.10"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
 
 # Utility
 thiserror = "1.0"
